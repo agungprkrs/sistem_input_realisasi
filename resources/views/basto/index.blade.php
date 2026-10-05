@@ -9,24 +9,302 @@
 
 @push('styles')
 <style>
-    /* ===== PRINT STYLES UNTUK REKAP LAPORAN BASTO ===== */
+    /* ==========================================================================
+       1. CORE STYLING FOR A4 PRINT & SCREEN PREVIEW (IDENTICAL RENDERING)
+       ========================================================================== */
+    .printable-report-card {
+        background: #ffffff;
+        color: #0f172a;
+        font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+        box-sizing: border-box;
+    }
+
+    /* Kop Dokumen Resmi PGNCOM */
+    .corp-print-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 2.5px solid #0a2540;
+        padding-bottom: 8px;
+        margin-bottom: 12px;
+    }
+
+    .corp-logo-wrap {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .corp-logo-img {
+        height: 40px;
+        width: auto;
+        object-fit: contain;
+    }
+
+    .corp-name {
+        font-size: 13pt;
+        font-weight: 800;
+        color: #0a2540;
+        letter-spacing: -0.01em;
+        line-height: 1.1;
+    }
+
+    .corp-sub {
+        font-size: 7.5pt;
+        color: #475569;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin-top: 2px;
+    }
+
+    .doc-title-block {
+        text-align: right;
+    }
+
+    .doc-main-title {
+        font-size: 12pt;
+        font-weight: 800;
+        color: #0284c7;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        margin: 0;
+        line-height: 1.1;
+    }
+
+    .doc-ref-number {
+        font-size: 7.5pt;
+        color: #64748b;
+        font-family: 'JetBrains Mono', monospace;
+        margin-top: 3px;
+    }
+
+    /* Metadata Parameter Filter Strip */
+    .meta-param-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        padding: 6px 12px;
+        margin-bottom: 12px;
+        font-size: 7.5pt;
+    }
+
+    .meta-param-item strong {
+        color: #475569;
+        text-transform: uppercase;
+        font-size: 6.8pt;
+        display: block;
+        margin-bottom: 1px;
+    }
+
+    .meta-param-item span {
+        color: #0f172a;
+        font-weight: 700;
+    }
+
+    /* Formal KPI Summary Box (5-Cell) */
+    .print-summary-box {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        border: 1.5px solid #0f172a;
+        border-radius: 6px;
+        margin-bottom: 14px;
+        overflow: hidden;
+        background: #ffffff;
+    }
+
+    .print-summary-cell {
+        padding: 6px 10px;
+        border-right: 1px solid #cbd5e1;
+    }
+
+    .print-summary-cell:last-child {
+        border-right: none;
+    }
+
+    .print-summary-label {
+        font-size: 6.8pt;
+        text-transform: uppercase;
+        font-weight: 700;
+        color: #64748b;
+        letter-spacing: 0.03em;
+    }
+
+    .print-summary-value {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11pt;
+        font-weight: 800;
+        color: #0f172a;
+        margin-top: 1px;
+        line-height: 1.1;
+    }
+
+    .print-summary-sub {
+        font-size: 6.8pt;
+        color: #475569;
+        font-weight: 600;
+        margin-top: 2px;
+    }
+
+    /* Formal Table Styling */
+    .table-print-formal {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 7.5pt !important;
+        margin-bottom: 14px;
+    }
+
+    .table-print-formal th {
+        background-color: #0a2540 !important;
+        color: #ffffff !important;
+        border: 1px solid #0a2540 !important;
+        padding: 5px 6px !important;
+        font-weight: 800 !important;
+        text-transform: uppercase;
+        font-size: 6.8pt !important;
+        letter-spacing: 0.03em;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .table-print-formal td {
+        border: 1px solid #94a3b8 !important;
+        padding: 4px 6px !important;
+        vertical-align: middle;
+        color: #0f172a !important;
+    }
+
+    .table-print-formal tr:nth-child(even) td {
+        background-color: #f8fafc !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    /* Status Tags */
+    .status-print-tag {
+        font-weight: 800;
+        font-size: 6.8pt;
+        padding: 1.5px 6px;
+        border-radius: 3px;
+        display: inline-block;
+        text-align: center;
+        letter-spacing: 0.02em;
+    }
+
+    .status-print-safe {
+        color: #065f46;
+        background: #d1fae5 !important;
+        border: 1px solid #6ee7b7;
+    }
+
+    .status-print-warning {
+        color: #92400e;
+        background: #fef3c7 !important;
+        border: 1px solid #fcd34d;
+    }
+
+    .status-print-critical {
+        color: #991b1b;
+        background: #fee2e2 !important;
+        border: 1px solid #fca5a5;
+    }
+
+    .status-print-info {
+        color: #0369a1;
+        background: #e0f2fe !important;
+        border: 1px solid #7dd3fc;
+    }
+
+    .status-print-draft {
+        color: #475569;
+        background: #f1f5f9 !important;
+        border: 1px solid #cbd5e1;
+    }
+
+    /* Lembar Tanda Tangan Formal 3 Kolom (Standar A4) */
+    .signature-section {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-top: 14px;
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    .sig-box {
+        text-align: center;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        padding: 6px 8px 8px 8px;
+        background: #fafafa;
+    }
+
+    .sig-role {
+        font-size: 6.8pt;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #475569;
+        letter-spacing: 0.03em;
+    }
+
+    .sig-space {
+        height: 38px;
+    }
+
+    .sig-name {
+        font-size: 7.5pt;
+        font-weight: 800;
+        color: #0f172a;
+        text-decoration: underline;
+        margin-bottom: 2px;
+    }
+
+    .sig-nip {
+        font-size: 6.2pt;
+        color: #64748b;
+        font-weight: 600;
+    }
+
+    /* Footer Dokumen Resmi Cetak */
+    .corp-print-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-top: 1px solid #cbd5e1;
+        padding-top: 4px;
+        margin-top: 14px;
+        font-size: 6.5pt;
+        color: #64748b;
+    }
+
+    /* ==========================================================================
+       2. BROWSER PRINT (@MEDIA PRINT) SPECIFIC RULES
+       ========================================================================== */
     @media print {
         @page {
-            size: A4 landscape;
-            margin: 8mm 10mm 8mm 10mm;
+            size: A4 portrait;
+            margin: 8mm 8mm 8mm 8mm;
         }
 
-        body {
+        html, body {
             background: #ffffff !important;
             color: #0f172a !important;
-            font-family: 'Plus Jakarta Sans', Arial, sans-serif !important;
             font-size: 8pt !important;
             line-height: 1.25 !important;
             margin: 0 !important;
             padding: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            overflow: visible !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
         }
 
         .d-print-none,
+        .screen-only-view,
         .sidebar,
         .topbar,
         .btn,
@@ -36,305 +314,114 @@
         #sidebarToggle,
         .modal,
         .alert,
-        .stagger-row input[type="checkbox"],
-        #selectAllBasto {
+        .pagination-container,
+        #batchActionBar,
+        #batchSubmitActionBar,
+        .print-a4-toolbar {
             display: none !important;
+            visibility: hidden !important;
         }
 
         .main-content,
         .page-entrance,
-        .container-fluid,
-        .card {
+        .container-fluid {
             padding: 0 !important;
             margin: 0 !important;
             width: 100% !important;
             max-width: 100% !important;
+            background: transparent !important;
+            animation: none !important;
+            transform: none !important;
+            filter: none !important;
+            opacity: 1 !important;
+        }
+
+        .printable-report-card,
+        .print-report-container,
+        .print-only-block {
+            display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
             border: none !important;
             box-shadow: none !important;
-            background: transparent !important;
+            background: #ffffff !important;
         }
 
         .table-responsive {
-            max-height: none !important;
             overflow: visible !important;
         }
 
-        .print-only-block {
-            display: block !important;
-        }
-
-        .print-only-flex {
-            display: flex !important;
-        }
-
-        /* Kop Surat Resmi PGN */
-        .corp-print-header {
-            display: flex !important;
-            align-items: center;
-            justify-content: space-between;
-            border-bottom: 2px solid #0f172a;
-            padding-bottom: 8px;
-            margin-bottom: 12px;
-        }
-
-        .corp-logo-wrap {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .corp-logo-img {
-            height: 38px;
-            width: auto;
-        }
-
-        .corp-name {
-            font-size: 13pt;
-            font-weight: 800;
-            color: #0f172a;
-            letter-spacing: -0.01em;
-            line-height: 1.1;
-        }
-
-        .corp-sub {
-            font-size: 7.5pt;
-            color: #475569;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
-
-        .doc-title-block {
-            text-align: right;
-        }
-
-        .doc-main-title {
-            font-size: 11pt;
-            font-weight: 800;
-            color: #0284c7;
-            text-transform: uppercase;
-            letter-spacing: 0.02em;
-            margin: 0;
-        }
-
-        .doc-ref-number {
-            font-size: 7.5pt;
-            color: #64748b;
-            font-family: 'JetBrains Mono', monospace;
-            margin-top: 2px;
-        }
-
-        /* Filter & Metadata Parameter Info Strip */
-        .meta-param-grid {
-            display: grid !important;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 8px;
-            background: #f8fafc;
-            border: 1px solid #cbd5e1;
-            border-radius: 6px;
-            padding: 6px 10px;
-            margin-bottom: 10px;
-            font-size: 7.5pt;
-        }
-
-        .meta-param-item strong {
-            color: #475569;
-            text-transform: uppercase;
-            font-size: 6.8pt;
-            display: block;
-        }
-
-        .meta-param-item span {
-            color: #0f172a;
-            font-weight: 700;
-        }
-
-        /* Formal KPI Summary Box (Grayscale Print-Optimized) */
-        .print-summary-box {
-            display: grid !important;
-            grid-template-columns: repeat(5, 1fr);
-            border: 1px solid #0f172a;
-            border-radius: 6px;
-            margin-bottom: 12px;
-            overflow: hidden;
-            background: #ffffff;
-        }
-
-        .print-summary-cell {
-            padding: 6px 10px;
-            border-right: 1px solid #cbd5e1;
-        }
-
-        .print-summary-cell:last-child {
-            border-right: none;
-        }
-
-        .print-summary-label {
-            font-size: 6.8pt;
-            text-transform: uppercase;
-            font-weight: 700;
-            color: #64748b;
-            letter-spacing: 0.04em;
-        }
-
-        .print-summary-value {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 11pt;
-            font-weight: 800;
-            color: #0f172a;
-            margin-top: 1px;
-            line-height: 1.1;
-        }
-
-        .print-summary-sub {
-            font-size: 6.8pt;
-            color: #475569;
-            font-weight: 600;
-            margin-top: 2px;
-        }
-
-        /* Print Table Styling */
-        .table {
+        .table-print-formal {
+            page-break-inside: auto;
             width: 100% !important;
-            border-collapse: collapse !important;
-            font-size: 7.5pt !important;
-            margin-bottom: 14px;
         }
 
-        .table th {
-            background-color: #f1f5f9 !important;
-            color: #0f172a !important;
-            border: 1px solid #475569 !important;
-            padding: 4px 6px !important;
-            font-weight: 800 !important;
-            text-transform: uppercase;
-            font-size: 6.8pt !important;
-            letter-spacing: 0.03em;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
+        .table-print-formal thead {
+            display: table-header-group !important;
         }
 
-        .table td {
-            border: 1px solid #94a3b8 !important;
-            padding: 3.5px 5px !important;
-            vertical-align: middle;
-            color: #0f172a !important;
-        }
-
-        .table tr:nth-child(even) td {
-            background-color: #f8fafc !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-        }
-
-        .table tr {
+        .table-print-formal tr {
             page-break-inside: avoid !important;
+            break-inside: avoid !important;
         }
 
-        .badge-print {
-            display: inline-block;
-            padding: 1px 5px;
-            border-radius: 3px;
-            font-size: 6.8pt;
-            font-weight: 700;
-            border: 1px solid #475569;
-            color: #0f172a !important;
-            background: #ffffff !important;
-            text-transform: uppercase;
-        }
-
-        /* Lembar Tanda Tangan Formal 3 Kolom */
         .signature-section {
-            display: grid !important;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 20px;
-            margin-top: 18px;
             page-break-inside: avoid !important;
-        }
-
-        .sig-box {
-            border: 1px dashed #94a3b8;
-            border-radius: 6px;
-            padding: 8px 10px;
-            text-align: center;
-            background: #ffffff;
-        }
-
-        .sig-role {
-            font-size: 7pt;
-            font-weight: 700;
-            text-transform: uppercase;
-            color: #475569;
-            letter-spacing: 0.04em;
-        }
-
-        .sig-space {
-            height: 48px;
-        }
-
-        .sig-name {
-            font-size: 8pt;
-            font-weight: 800;
-            color: #0f172a;
-            text-decoration: underline;
-            line-height: 1.1;
-        }
-
-        .sig-nip {
-            font-size: 6.8pt;
-            color: #64748b;
-            margin-top: 2px;
-        }
-
-        /* Footer Cetak */
-        .corp-print-footer {
-            display: flex !important;
-            justify-content: space-between;
-            align-items: center;
-            border-top: 1px solid #cbd5e1;
-            padding-top: 6px;
-            margin-top: 14px;
-            font-size: 6.8pt;
-            color: #64748b;
+            break-inside: avoid !important;
         }
     }
 
-    /* Mode Pratinjau di Layar Monitor */
+    /* ==========================================================================
+       3. ON-SCREEN PRATINJAU DOKUMEN CETAK A4 (?print=1)
+       ========================================================================== */
     @media screen {
         @if(request('print') == '1')
-        .sidebar, .topbar, #sidebarToggle, .filter-card, .btn-print-hide, .pagination-container, .nav-tabs, .alert, .card-header, #batchActionBar, #batchSubmitActionBar, .row.g-3.mb-3 {
+        body {
+            background: #334155 !important;
+        }
+
+        .sidebar,
+        .topbar,
+        #sidebarToggle,
+        .filter-card,
+        .btn-print-hide,
+        .pagination-container,
+        .nav-tabs,
+        .alert,
+        .screen-only-view,
+        #batchActionBar,
+        #batchSubmitActionBar {
             display: none !important;
         }
-        body {
-            background: #e2e8f0 !important;
-        }
+
         .main-content {
             margin-left: 0 !important;
-            padding: 60px 15px 40px 15px !important;
-            background: #e2e8f0 !important;
+            padding: 55px 15px 40px 15px !important;
+            background: #334155 !important;
             min-height: 100vh;
         }
+
         .printable-report-card {
-            max-width: 297mm;
+            display: block !important;
+            visibility: visible !important;
+            width: 210mm;
+            max-width: 210mm;
+            min-height: 297mm;
             margin: 0 auto;
-            background: #ffffff;
-            padding: 10mm 12mm;
-            border-radius: 6px;
-            box-shadow: 0 10px 35px rgba(15, 23, 42, 0.15);
+            background: #ffffff !important;
+            padding: 8mm 10mm;
+            border-radius: 4px;
+            box-shadow: 0 14px 45px rgba(0, 0, 0, 0.4);
+            box-sizing: border-box;
         }
-        .corp-print-header { display: flex !important; }
-        .doc-title-block { display: block !important; }
-        .meta-param-grid { display: grid !important; }
-        .print-summary-box { display: grid !important; }
-        .signature-section { display: grid !important; }
-        .corp-print-footer { display: flex !important; }
         @else
-        .corp-print-header,
-        .doc-title-block,
-        .meta-param-grid,
-        .print-summary-box,
-        .signature-section,
-        .corp-print-footer {
+        .printable-report-card,
+        .print-report-container,
+        .print-only-block {
             display: none !important;
         }
         @endif
@@ -347,9 +434,12 @@
     @include('partials.print_a4_toolbar', [
         'targetId'    => 'printableReportArea',
         'filename'    => 'Laporan_Rekapitulasi_BASTO_A4_' . date('Ymd_His'),
-        'orientation' => 'landscape'
+        'orientation' => 'portrait'
     ])
 @endif
+
+{{-- TAMPILAN INTERAKTIF LAYAR (Hanya tampil di browser normal, disembunyikan saat mode cetak) --}}
+<div class="screen-only-view {{ request('print') == '1' ? 'd-none' : '' }} d-print-none">
 
 {{-- BASTO Status Summary (Interactive Cards) --}}
 <div class="row g-3 mb-3 d-print-none">
@@ -430,7 +520,6 @@
 </div>
 
 {{-- Single Sleek Pipeline Tab Bar & Batch Action Bars (Screen Only) --}}
-<div class="d-print-none">
 @php
     $currentTab = $filters['tab'] ?? '';
     $user = auth()->user();
@@ -609,82 +698,6 @@
     </div>
 </div>
 @endif
-<div id="printableReportArea" class="printable-report-card">
-{{-- ===== PRINT ONLY OFFICIAL PGN CORPORATE HEADER & SUMMARY ===== --}}
-<div class="corp-print-header">
-    <div class="corp-logo-wrap">
-        <img src="{{ asset('assets/images/logo-pgncom.png') }}" alt="PGNCOM Logo" class="corp-logo-img" style="height: 38px; width: auto; object-fit: contain;">
-        <div>
-            <div class="corp-name">PT PGAS TELEKOMUNIKASI NUSANTARA (PGNCOM)</div>
-            <div class="corp-sub">DIVISI SERVICE MANAGEMENT &amp; OPERATION (SMO) — DIREKTORAT INFRASTRUKTUR &amp; TEKNOLOGI</div>
-        </div>
-    </div>
-    <div class="doc-title-block">
-        <div class="doc-main-title">REKAPITULASI DOKUMEN BASTO</div>
-        <div class="doc-ref-number">Ref: PGN/SMO/BASTO/REKAP/{{ date('Ymd/His') }}</div>
-    </div>
-</div>
-
-{{-- Print Parameter Strip --}}
-<div class="meta-param-grid">
-    <div class="meta-param-item">
-        <strong>Filter Status BASTO</strong>
-        <span>{{ !empty($filters['status']) ? ucfirst($filters['status']) : 'Semua Status' }}</span>
-    </div>
-    <div class="meta-param-item">
-        <strong>Filter Mutu QC</strong>
-        <span>{{ !empty($filters['qc_status']) ? ucfirst(str_replace('_', ' ', $filters['qc_status'])) : 'Semua Status QC' }}</span>
-    </div>
-    <div class="meta-param-item">
-        <strong>Project ID</strong>
-        <span>{{ !empty($filters['project_id']) ? $filters['project_id'] : 'Semua Project' }}</span>
-    </div>
-    @if(!empty($filters['tab']))
-    <div class="meta-param-item">
-        <strong>Kategori Tab Alur</strong>
-        <span>{{ ucfirst(str_replace('_', ' ', $filters['tab'])) }}</span>
-    </div>
-    @endif
-    @if(!empty($filters['search']))
-    <div class="meta-param-item">
-        <strong>Kata Kunci Pencarian</strong>
-        <span>"{{ $filters['search'] }}"</span>
-    </div>
-    @endif
-    <div class="meta-param-item">
-        <strong>Dicetak Oleh / Waktu</strong>
-        <span>{{ auth()->user()->name }} &bull; {{ \Carbon\Carbon::now()->isoFormat('D MMMM Y, HH:mm') }} WIB</span>
-    </div>
-</div>
-
-{{-- Formal KPI Summary Box (Print Only) --}}
-<div class="print-summary-box">
-    <div class="print-summary-cell">
-        <div class="print-summary-label">Total BASTO</div>
-        <div class="print-summary-value">{{ method_exists($bastos, 'total') ? $bastos->total() : count($bastos) }}</div>
-        <div class="print-summary-sub">Dokumen Terdata</div>
-    </div>
-    <div class="print-summary-cell">
-        <div class="print-summary-label">Draf DMO</div>
-        <div class="print-summary-value">{{ $statusCounts['draft'] ?? 0 }}</div>
-        <div class="print-summary-sub">Belum Diajukan</div>
-    </div>
-    <div class="print-summary-cell">
-        <div class="print-summary-label">Menunggu Review</div>
-        <div class="print-summary-value">{{ $statusCounts['submitted'] ?? 0 }}</div>
-        <div class="print-summary-sub">Dalam Proses</div>
-    </div>
-    <div class="print-summary-cell">
-        <div class="print-summary-label">Disetujui SM</div>
-        <div class="print-summary-value">{{ $statusCounts['approved'] ?? 0 }}</div>
-        <div class="print-summary-sub">Lolos Verifikasi</div>
-    </div>
-    <div class="print-summary-cell">
-        <div class="print-summary-label">Ditolak / Revisi</div>
-        <div class="print-summary-value">{{ ($statusCounts['rejected'] ?? 0) + ($dmoTabCounts['revision_needed'] ?? 0) }}</div>
-        <div class="print-summary-sub">Perlu Perbaikan</div>
-    </div>
-</div>
 
 {{-- Data Table --}}
 <div class="card border-0 shadow-sm rounded-4 overflow-hidden card-entrance">
@@ -959,39 +972,193 @@
     </div>
     @endif
 </div>
+</div> {{-- /.screen-only-view --}}
 
-{{-- Lembar Pengesahan / Tanda Tangan Formal 3 Kolom (Print Only) --}}
-<div class="signature-section">
-    <div class="sig-box">
-        <div class="sig-role">Dibuat &amp; Diajukan Oleh:</div>
-        <div style="font-size: 6.8pt; color: #64748b; margin-top: 1px;">Staf Administrasi Proyek / DMO</div>
-        <div class="sig-space"></div>
-        <div class="sig-name">( {{ auth()->user()->hasRole('dmo') ? auth()->user()->name : '..................................................' }} )</div>
-        <div class="sig-nip">DMO Operations Staff</div>
+{{-- ==========================================================================
+     DOKUMEN CETAK RESMI BASTO (A4 LANDSCAPE)
+     Hanya tampil saat mode cetak / tombol cetak diklik
+     ========================================================================== --}}
+<div id="printableReportArea" class="printable-report-card print-report-container {{ request('print') != '1' ? 'print-only-block' : '' }}">
+    {{-- Brand Ribbon 3 Warna Khas PGNCOM --}}
+    <div style="height: 4px; width: 100%; background: linear-gradient(to right, #ED1B24 0%, #ED1B24 33.3%, #10B981 33.3%, #10B981 66.6%, #005A9C 66.6%, #005A9C 100%) !important; margin-bottom: 10px; border-radius: 2px;"></div>
+
+    {{-- Kop Surat Resmi PGNCOM --}}
+    <div class="corp-print-header">
+        <div class="corp-logo-wrap">
+            <img src="{{ asset('assets/images/logo-pgncom.png') }}" alt="PGNCOM Logo" class="corp-logo-img">
+            <div>
+                <div class="corp-name">PT PGAS TELEKOMUNIKASI NUSANTARA (PGNCOM)</div>
+                <div class="corp-sub">DIVISI SERVICE MANAGEMENT &amp; OPERATION (SMO) — DIREKTORAT INFRASTRUKTUR &amp; TEKNOLOGI</div>
+                <div style="font-size: 6.5pt; color: #64748B; margin-top: 2px;">Gedung Graha PGAS, Jl. K.H. Zainul Arifin No.20, Jakarta Barat 11140 | www.pgncom.co.id</div>
+            </div>
+        </div>
+        <div class="doc-title-block">
+            <div style="border: 1.5px solid #005A9C; border-radius: 5px; padding: 4px 10px; background: #F0F9FF; display: inline-block; text-align: right;">
+                <div style="font-size: 6.2pt; font-weight: 800; color: #0369A1; text-transform: uppercase;">DOKUMEN OPERASIONAL RESMI</div>
+                <div class="doc-ref-number" style="margin-top: 1px; font-weight: 700; color: #005A9C; font-size: 7.2pt;">Ref: PGN/SMO/BASTO/REKAP/{{ date('Ymd/His') }}</div>
+            </div>
+        </div>
     </div>
-    <div class="sig-box">
-        <div class="sig-role">Diverifikasi Kelayakan Mutu:</div>
-        <div style="font-size: 6.8pt; color: #64748b; margin-top: 1px;">Inspector Quality Control (QC)</div>
-        <div class="sig-space"></div>
-        <div class="sig-name">( {{ auth()->user()->hasRole('osm_qc') ? auth()->user()->name : '..................................................' }} )</div>
-        <div class="sig-nip">Quality Control Officer</div>
+
+    {{-- Banner Judul Resmi Rekapitulasi --}}
+    <div style="background: linear-gradient(135deg, #0A2540 0%, #1E3A8A 55%, #0284C7 100%) !important; color: #FFFFFF !important; border-radius: 6px; padding: 8px 14px; margin-bottom: 10px;" class="avoid-break">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <div style="font-size: 6.2pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #BAE6FD; margin-bottom: 2px;">
+                    LEMBAR KONTROL &amp; PENGAWASAN MUTU TEKNIS OPERASIONAL
+                </div>
+                <div style="font-size: 11pt; font-weight: 800; color: #FFFFFF; letter-spacing: -0.01em;">
+                    REKAPITULASI DOKUMEN BERITA ACARA SERAH TERIMA OPERASI (BASTO)
+                </div>
+            </div>
+            <div style="text-align: right; font-size: 6.8pt; color: #E0F2FE;">
+                <div>PT PGAS Telekomunikasi Nusantara</div>
+                <div style="font-weight: 700;">Format Standar A4 Portrait (210 &times; 297 mm)</div>
+            </div>
+        </div>
     </div>
-    <div class="sig-box">
-        <div class="sig-role">Mengetahui &amp; Menyetujui:</div>
-        <div style="font-size: 6.8pt; color: #64748b; margin-top: 1px;">Service Manager / OSM Head</div>
-        <div class="sig-space"></div>
-        <div class="sig-name">( {{ auth()->user()->hasRole('osm_service_manager') ? auth()->user()->name : '..................................................' }} )</div>
-        <div class="sig-nip">Operation &amp; Service Manager</div>
+
+    {{-- Strip Parameter Filter & Metadata --}}
+    <div class="meta-param-grid">
+        <div class="meta-param-item">
+            <strong>Filter Status BASTO</strong>
+            <span>{{ !empty($filters['status']) ? ucfirst($filters['status']) : 'Semua Status' }}</span>
+        </div>
+        <div class="meta-param-item">
+            <strong>Filter Mutu QC</strong>
+            <span>{{ !empty($filters['qc_status']) ? ucfirst(str_replace('_', ' ', $filters['qc_status'])) : 'Semua Status QC' }}</span>
+        </div>
+        <div class="meta-param-item">
+            <strong>Project ID</strong>
+            <span>{{ !empty($filters['project_id']) ? $filters['project_id'] : 'Semua Project' }}</span>
+        </div>
+        <div class="meta-param-item">
+            <strong>Dicetak Oleh / Waktu</strong>
+            <span>{{ auth()->user()->name }} &bull; {{ \Carbon\Carbon::now()->isoFormat('D MMMM Y, HH:mm') }} WIB</span>
+        </div>
+    </div>
+
+    {{-- Ringkasan Indikator BASTO (5-Cell) --}}
+    <div class="print-summary-box">
+        <div class="print-summary-cell" style="border-left: 3px solid #0A2540;">
+            <div class="print-summary-label">Total BASTO</div>
+            <div class="print-summary-value">{{ method_exists($bastos, 'total') ? $bastos->total() : count($bastos) }}</div>
+            <div class="print-summary-sub">Dokumen Terdata</div>
+        </div>
+        <div class="print-summary-cell" style="border-left: 3px solid #64748B;">
+            <div class="print-summary-label">Draf DMO</div>
+            <div class="print-summary-value">{{ $statusCounts['draft'] ?? 0 }}</div>
+            <div class="print-summary-sub">Belum Diajukan</div>
+        </div>
+        <div class="print-summary-cell" style="border-left: 3px solid #0284C7;">
+            <div class="print-summary-label">Menunggu Review</div>
+            <div class="print-summary-value">{{ $statusCounts['submitted'] ?? 0 }}</div>
+            <div class="print-summary-sub">Dalam Proses</div>
+        </div>
+        <div class="print-summary-cell" style="border-left: 3px solid #16A34A;">
+            <div class="print-summary-label">Disetujui SM</div>
+            <div class="print-summary-value">{{ $statusCounts['approved'] ?? 0 }}</div>
+            <div class="print-summary-sub">Lolos Verifikasi</div>
+        </div>
+        <div class="print-summary-cell" style="border-left: 3px solid #DC2626;">
+            <div class="print-summary-label">Ditolak / Revisi</div>
+            <div class="print-summary-value">{{ ($statusCounts['rejected'] ?? 0) + ($dmoTabCounts['revision_needed'] ?? 0) }}</div>
+            <div class="print-summary-sub">Perlu Perbaikan</div>
+        </div>
+    </div>
+
+    {{-- Tabel Rekapitulasi Cetak Rapi (Standar A4 Portrait) --}}
+    <div class="table-responsive">
+        <table class="table-print-formal align-middle">
+            <thead>
+                <tr>
+                    <th style="width: 26px;" class="text-center">No</th>
+                    <th style="width: 110px;">Nomor BASTO</th>
+                    <th>Project ID &amp; Nama Proyek</th>
+                    <th style="width: 95px;">Service Manager</th>
+                    <th style="width: 95px;">Pengaju (DMO)</th>
+                    <th style="width: 68px;" class="text-center">Tgl Ajuan</th>
+                    <th style="width: 78px;" class="text-center">Mutu QC</th>
+                    <th style="width: 70px;" class="text-center">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($bastos as $idx => $basto)
+                    <tr>
+                        <td class="text-center text-muted fw-semibold">{{ $idx + 1 }}</td>
+                        <td class="fw-bold" style="color: #0A2540;">{{ $basto->basto_number }}</td>
+                        <td>
+                            <div class="fw-bold text-dark">{{ $basto->project_name }}</div>
+                            <div style="font-size: 6.8pt; color: #64748b;">Project ID: {{ $basto->project_id }}</div>
+                        </td>
+                        <td>{{ $basto->sm ? $basto->sm->name : '—' }}</td>
+                        <td>{{ $basto->dmo ? $basto->dmo->name : '—' }}</td>
+                        <td class="text-center">{{ $basto->submitted_at ? $basto->submitted_at->format('d/m/Y') : ($basto->created_at ? $basto->created_at->format('d/m/Y') : '—') }}</td>
+                        <td class="text-center">
+                            @if($basto->qc_status === 'verified')
+                                <span class="badge" style="background-color: #DCFCE7 !important; color: #166534 !important; border: 1px solid #86EFAC; font-size: 6.5pt; padding: 2px 6px;">QC Verified</span>
+                            @elseif($basto->qc_status === 'revision_needed')
+                                <span class="badge" style="background-color: #FEF3C7 !important; color: #92400E !important; border: 1px solid #FCD34D; font-size: 6.5pt; padding: 2px 6px;">Perlu Revisi</span>
+                            @else
+                                <span class="badge" style="background-color: #F1F5F9 !important; color: #64748B !important; border: 1px solid #CBD5E1; font-size: 6.5pt; padding: 2px 6px;">Pending</span>
+                            @endif
+                        </td>
+                        <td class="text-center">
+                            @php
+                                $statusPrintStyle = [
+                                    'draft'     => 'background-color: #F1F5F9 !important; color: #334155 !important; border: 1px solid #CBD5E1;',
+                                    'submitted' => 'background-color: #DBEAFE !important; color: #1E40AF !important; border: 1px solid #93C5FD;',
+                                    'approved'  => 'background-color: #DCFCE7 !important; color: #166534 !important; border: 1px solid #86EFAC;',
+                                    'rejected'  => 'background-color: #FEE2E2 !important; color: #991B1B !important; border: 1px solid #FCA5A5;',
+                                ][$basto->status] ?? 'background-color: #F8FAFC !important; color: #334155 !important; border: 1px solid #E2E8F0;';
+                            @endphp
+                            <span class="badge" style="{{ $statusPrintStyle }} font-size: 6.5pt; padding: 2px 6px; text-transform: uppercase;">
+                                {{ $basto->status }}
+                            </span>
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="8" class="text-center py-4 text-muted">
+                            <i class="bi bi-info-circle me-1"></i> Tidak ada data BASTO yang sesuai kriteria pencarian/filter saat ini.
+                        </td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+
+    {{-- Lembar Pengesahan / Tanda Tangan Formal 3 Kolom --}}
+    <div class="signature-section">
+        <div class="sig-box">
+            <div class="sig-role">Dibuat &amp; Diajukan Oleh:</div>
+            <div style="font-size: 6.5pt; color: #64748b; margin-top: 1px;">Staf Administrasi Proyek / DMO</div>
+            <div class="sig-space"></div>
+            <div class="sig-name">( {{ auth()->user()->hasRole('dmo') ? auth()->user()->name : '..................................................' }} )</div>
+            <div class="sig-nip">DMO Operations Staff</div>
+        </div>
+        <div class="sig-box">
+            <div class="sig-role">Diverifikasi Kelayakan Mutu:</div>
+            <div style="font-size: 6.5pt; color: #64748b; margin-top: 1px;">Inspector Quality Control (QC)</div>
+            <div class="sig-space"></div>
+            <div class="sig-name">( {{ auth()->user()->hasRole('osm_qc') ? auth()->user()->name : '..................................................' }} )</div>
+            <div class="sig-nip">Quality Control Officer</div>
+        </div>
+        <div class="sig-box">
+            <div class="sig-role">Mengetahui &amp; Menyetujui:</div>
+            <div style="font-size: 6.5pt; color: #64748b; margin-top: 1px;">Service Manager / OSM Head</div>
+            <div class="sig-space"></div>
+            <div class="sig-name">( {{ auth()->user()->hasRole('osm_service_manager') ? auth()->user()->name : '..................................................' }} )</div>
+            <div class="sig-nip">Operation &amp; Service Manager</div>
+        </div>
+    </div>
+
+    {{-- Footer Dokumen Resmi Cetak --}}
+    <div class="corp-print-footer">
+        <span>Sistem Manajemen Realisasi &amp; Monitoring BASTO &bull; PT PGAS Telekomunikasi Nusantara (PGNCOM)</span>
+        <span>Dokumen Resmi Internal SMO &bull; Dicetak pada {{ \Carbon\Carbon::now()->isoFormat('D MMMM Y, HH:mm') }} WIB</span>
     </div>
 </div>
-
-{{-- Footer Dokumen Resmi Cetak --}}
-<div class="corp-print-footer">
-    <span>Sistem Manajemen Realisasi &amp; Monitoring BASTO &bull; PT PGAS Telekomunikasi Nusantara (PGNCOM)</span>
-    <span>Dokumen Rahasia Perusahaan &bull; Halaman 1 / Rekapitulasi</span>
-</div>
-
-</div> {{-- /#printableReportArea --}}
 
 @push('modals')
 {{-- MODALS PLACED OUTSIDE CARD AND INSIDE @push('modals') TO PREVENT BACKDROP STACKING CONTEXT ISSUES --}}
@@ -1725,9 +1892,19 @@ function cetakLaporanBasto() {
         params.set('print', '1');
         window.open(`${window.location.pathname}?${params.toString()}`, '_blank');
     } else {
-        window.print();
+        const params = new URLSearchParams(window.location.search);
+        params.set('print', '1');
+        window.open(`${window.location.pathname}?${params.toString()}`, '_blank');
     }
 }
+
+@if(request('print') == '1')
+window.addEventListener('load', function() {
+    setTimeout(function() {
+        window.print();
+    }, 700);
+});
+@endif
 </script>
 @endpush
 

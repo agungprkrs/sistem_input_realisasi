@@ -314,6 +314,10 @@
         }
 
         @media print {
+            @page {
+                size: A4 portrait;
+                margin: 10mm 12mm;
+            }
             body {
                 background: #FFFFFF !important;
                 padding: 0 !important;
@@ -323,7 +327,7 @@
             .receipt-container {
                 border: none !important;
                 box-shadow: none !important;
-                padding: 20px 24px !important;
+                padding: 10px 15px !important;
                 max-width: 100% !important;
             }
             .toolbar {
@@ -357,11 +361,9 @@
         <!-- Header -->
         <div class="receipt-header">
             <div class="brand-section">
-                <div class="brand-logo-badge">
-                    PGN
-                </div>
+                <img src="{{ asset('assets/images/logo-pgncom.png') }}" alt="PGNCOM Logo" style="height: 44px; width: auto; object-fit: contain;">
                 <div>
-                    <div class="company-title">PT TELEKOMUNIKASI INDONESIA INTERNASIONAL / PGNCOM</div>
+                    <div class="company-title">PT PGAS TELEKOMUNIKASI NUSANTARA (PGNCOM)</div>
                     <div class="company-subtitle">Divisi Service Management &amp; Operation (SMO) &bull; Keuangan &amp; Treasury</div>
                     <div class="company-address">Gedung Graha PGAS, Jl. K.H. Zainul Arifin No. 20, Jakarta Barat 11140</div>
                 </div>

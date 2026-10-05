@@ -254,6 +254,120 @@
             color: #ffffff;
         }
 
+        .btn-kiosk-locked {
+            background: rgba(245, 158, 11, 0.15) !important;
+            border: 1px solid #f59e0b !important;
+            color: #fbbf24 !important;
+            box-shadow: 0 0 14px rgba(245, 158, 11, 0.35) !important;
+            animation: lockPulse 2s infinite ease-in-out;
+        }
+
+        @keyframes lockPulse {
+            0%, 100% { box-shadow: 0 0 8px rgba(245, 158, 11, 0.25); border-color: #f59e0b; }
+            50% { box-shadow: 0 0 16px rgba(245, 158, 11, 0.6); border-color: #fbbf24; }
+        }
+
+        /* Kiosk Unlock Modal Overlay */
+        .unlock-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(4, 7, 15, 0.78);
+            backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+        }
+
+        .unlock-modal-box {
+            background: #0f172a;
+            border: 1px solid rgba(245, 158, 11, 0.4);
+            border-radius: 14px;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+            color: #f8fafc;
+            padding: 24px 28px;
+            max-width: 380px;
+            width: 90%;
+            text-align: center;
+            animation: modalFadeIn 0.25s ease-out;
+        }
+
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .unlock-modal-icon {
+            width: 52px;
+            height: 52px;
+            background: rgba(245, 158, 11, 0.15);
+            color: #fbbf24;
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            margin-bottom: 14px;
+        }
+
+        .unlock-modal-title {
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: #f8fafc;
+            margin-bottom: 8px;
+        }
+
+        .unlock-modal-desc {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            line-height: 1.45;
+            margin-bottom: 20px;
+        }
+
+        .unlock-modal-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .btn-unlock-cancel {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--border-panel);
+            color: #cbd5e1;
+            font-size: 0.76rem;
+            font-weight: 600;
+            padding: 7px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-unlock-cancel:hover {
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+        }
+
+        .btn-unlock-confirm {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            border: 1px solid #f59e0b;
+            color: #0f172a;
+            font-size: 0.76rem;
+            font-weight: 800;
+            padding: 7px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+        }
+
+        .btn-unlock-confirm:hover {
+            background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+        }
+
         /* 2. Executive KPI Row (Dark Slate, Harmonious High Contrast) */
         .kpi-row {
             display: grid;
@@ -632,8 +746,8 @@
         </div>
 
         <div class="header-actions">
-            <!-- 10-Second Countdown with Radial Progress Bar -->
-            <div class="sync-ring-wrapper" id="btnSyncTrigger" title="Siklus refresh otomatis 10 detik. Klik untuk sinkronisasi instan.">
+            <!-- Hidden Background Auto-Refresh Tracker (Silently runs in background) -->
+            <div class="sync-ring-wrapper" id="btnSyncTrigger" style="display: none !important;" title="Auto-Refresh Aktif di Belakang Layar">
                 <svg class="sync-svg-ring" viewBox="0 0 18 18">
                     <circle class="sync-circle-bg" cx="9" cy="9" r="7"></circle>
                     <circle class="sync-circle-bar" id="syncProgressCircle" cx="9" cy="9" r="7"></circle>
@@ -641,16 +755,17 @@
                 <span class="sync-counter-text" id="countdownDisplay">10s</span>
             </div>
 
+            <!-- LOCK SCREEN BUTTON (Nonaktifkan ESC & F11) -->
+            <button type="button" class="btn-kiosk" id="btnLockScreen" title="Kunci Tampilan Standby (Nonaktifkan Tombol ESC &amp; F11)">
+                <i class="bi bi-lock" id="lockIcon"></i>
+                <span id="lockLabel">Kunci Layar</span>
+            </button>
+
             <!-- FULLSCREEN TOGGLE BUTTON -->
-            <button class="btn-kiosk btn-kiosk-primary" id="btnTrueFullscreen" title="Layar Penuh Sejati (Tekan F11 pada Keyboard)">
+            <button type="button" class="btn-kiosk btn-kiosk-primary" id="btnTrueFullscreen" title="Layar Penuh Sejati (Tekan F11 pada Keyboard)">
                 <i class="bi bi-arrows-fullscreen" id="fsIcon"></i>
                 <span id="fsLabel">Layar Penuh [F11]</span>
             </button>
-
-            <a href="{{ route('login') }}" class="btn-kiosk" title="Menuju Halaman Login Portal">
-                <i class="bi bi-box-arrow-in-right"></i>
-                <span>Login</span>
-            </a>
         </div>
     </header>
 
@@ -888,7 +1003,26 @@
             <span class="mx-3 text-secondary">•</span>
             <span>👥 <strong>DISTRIBUSI SM:</strong> {{ $data['charts']['chart1_orang']['total_sm'] }} Service Manager mengelola {{ $data['summary']['total_proyek'] }} Kontrak Aktif</span>
             <span class="mx-3 text-secondary">•</span>
-            <span>🔄 <strong>SINKRONISASI WAKTU-NYATA:</strong> Siklus pembaruan 10 detik • PGN Enterprise Monitoring</span>
+            <span>🔄 <strong>SINKRONISASI WAKTU-NYATA:</strong> Pembaruan Otomatis Latar Belakang Aktif &bull; PGN Enterprise Monitoring</span>
+        </div>
+    </div>
+</div>
+
+<!-- Kiosk Unlock Modal Overlay -->
+<div id="unlockModalOverlay" class="unlock-overlay" style="display: none;">
+    <div class="unlock-modal-box">
+        <div class="unlock-modal-icon">
+            <i class="bi bi-shield-lock-fill"></i>
+        </div>
+        <div class="unlock-modal-title">Buka Kunci Layar Standby?</div>
+        <div class="unlock-modal-desc">
+            Layar saat ini sedang dikunci. Membuka kunci akan mengaktifkan kembali fungsi tombol <strong>ESC</strong>, <strong>F11</strong>, dan kontrol navigasi.
+        </div>
+        <div class="unlock-modal-buttons">
+            <button type="button" class="btn-unlock-cancel" id="btnCancelUnlock">Tetap Terkunci</button>
+            <button type="button" class="btn-unlock-confirm" id="btnConfirmUnlock">
+                <i class="bi bi-unlock-fill me-1"></i> Buka Kunci
+            </button>
         </div>
     </div>
 </div>
@@ -915,7 +1049,15 @@
     setInterval(updateClock, 1000);
     updateClock();
 
-    // 2. FULLSCREEN CONTROLLER
+    // 2. KIOSK LOCK & FULLSCREEN CONTROLLER (BLOCK ESC & F11 WHEN LOCKED)
+    let isLocked = false;
+    const btnLockScreen = document.getElementById('btnLockScreen');
+    const lockIcon = document.getElementById('lockIcon');
+    const lockLabel = document.getElementById('lockLabel');
+    const unlockOverlay = document.getElementById('unlockModalOverlay');
+    const btnCancelUnlock = document.getElementById('btnCancelUnlock');
+    const btnConfirmUnlock = document.getElementById('btnConfirmUnlock');
+
     const btnFullscreen = document.getElementById('btnTrueFullscreen');
     const fsIcon = document.getElementById('fsIcon');
     const fsLabel = document.getElementById('fsLabel');
@@ -924,24 +1066,126 @@
     function showToast(msg) {
         if (msg) document.getElementById('fsToastMsg').innerHTML = msg;
         fsToast.classList.add('show');
-        setTimeout(() => fsToast.classList.remove('show'), 4000);
+        setTimeout(() => fsToast.classList.remove('show'), 3500);
     }
 
+    function requestAppFullscreen() {
+        const docEl = document.documentElement;
+        const isFS = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
+        if (!isFS) {
+            const requestFS = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen || docEl.msRequestFullscreen;
+            if (requestFS) {
+                return requestFS.call(docEl);
+            }
+        }
+        return Promise.resolve();
+    }
+
+    function lockKeyboardKeys() {
+        if ('keyboard' in navigator && typeof navigator.keyboard?.lock === 'function') {
+            navigator.keyboard.lock(['Escape', 'F11']).catch(err => {
+                console.warn('Keyboard Lock API:', err);
+            });
+        }
+    }
+
+    function unlockKeyboardKeys() {
+        if ('keyboard' in navigator && typeof navigator.keyboard?.unlock === 'function') {
+            try { navigator.keyboard.unlock(); } catch(e) {}
+        }
+    }
+
+    function setScreenLockState(locked) {
+        isLocked = locked;
+        if (isLocked) {
+            btnLockScreen.classList.add('btn-kiosk-locked');
+            lockIcon.className = 'bi bi-lock-fill text-warning';
+            lockLabel.textContent = 'Terkunci (Buka)';
+            btnFullscreen.style.opacity = '0.5';
+            btnFullscreen.style.pointerEvents = 'none';
+
+            // Auto enter fullscreen & lock keyboard
+            requestAppFullscreen().then(() => {
+                lockKeyboardKeys();
+            }).catch(() => {
+                lockKeyboardKeys();
+            });
+
+            showToast('<i class="bi bi-shield-lock-fill text-warning fs-5"></i> <strong>Layar Terkunci!</strong> Tombol ESC &amp; F11 telah dinonaktifkan.');
+        } else {
+            unlockKeyboardKeys();
+            btnLockScreen.classList.remove('btn-kiosk-locked');
+            lockIcon.className = 'bi bi-lock';
+            lockLabel.textContent = 'Kunci Layar';
+            btnFullscreen.style.opacity = '1';
+            btnFullscreen.style.pointerEvents = 'auto';
+
+            showToast('<i class="bi bi-unlock-fill text-success fs-5"></i> <strong>Kunci Layar Dibuka!</strong> Tombol navigasi aktif kembali.');
+        }
+    }
+
+    btnLockScreen.addEventListener('click', () => {
+        if (!isLocked) {
+            setScreenLockState(true);
+        } else {
+            unlockOverlay.style.display = 'flex';
+        }
+    });
+
+    btnCancelUnlock.addEventListener('click', () => {
+        unlockOverlay.style.display = 'none';
+    });
+
+    btnConfirmUnlock.addEventListener('click', () => {
+        unlockOverlay.style.display = 'none';
+        setScreenLockState(false);
+    });
+
+    unlockOverlay.addEventListener('click', (e) => {
+        if (e.target === unlockOverlay) {
+            unlockOverlay.style.display = 'none';
+        }
+    });
+
+    // Intercept ESC and F11 when locked (capturing phase)
+    window.addEventListener('keydown', (e) => {
+        if (isLocked) {
+            const isEscape = e.key === 'Escape' || e.code === 'Escape' || e.keyCode === 27;
+            const isF11 = e.key === 'F11' || e.code === 'F11' || e.keyCode === 122;
+            const isF = (e.key === 'f' || e.key === 'F') && !['input', 'textarea', 'select'].includes(document.activeElement.tagName.toLowerCase());
+
+            if (isEscape || isF11 || isF) {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation();
+                showToast('<i class="bi bi-shield-exclamation text-danger fs-5"></i> <strong>Layar Sedang Dikunci!</strong> Tombol ESC &amp; F11 dinonaktifkan. Klik tombol "Terkunci" di atas untuk membuka.');
+
+                // Re-assert fullscreen if browser exited
+                setTimeout(() => {
+                    if (isLocked) {
+                        requestAppFullscreen().then(() => lockKeyboardKeys());
+                    }
+                }, 100);
+                return false;
+            }
+        } else {
+            if ((e.key === 'f' || e.key === 'F') && !['input', 'textarea', 'select'].includes(document.activeElement.tagName.toLowerCase())) {
+                toggleTrueFullscreen();
+            }
+        }
+    }, true);
+
     function toggleTrueFullscreen() {
+        if (isLocked) return;
         const docEl = document.documentElement;
         const isFS = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
 
         if (!isFS) {
-            const requestFS = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen || docEl.msRequestFullscreen;
-            if (requestFS) {
-                requestFS.call(docEl).then(() => {
-                    showToast("Mode Layar Penuh Aktif! Tekan <strong>F11</strong> atau <strong>ESC</strong> untuk keluar.");
-                }).catch(err => {
-                    showToast("Untuk layar penuh, tekan tombol <strong>F11</strong> pada keyboard Anda!");
-                });
-            } else {
-                showToast("Browser tidak mendukung otomatis fullscreen, silakan tekan <strong>F11</strong>.");
-            }
+            requestAppFullscreen().then(() => {
+                showToast("Mode Layar Penuh Aktif! Tekan <strong>F11</strong> atau <strong>ESC</strong> untuk keluar.");
+            }).catch(() => {
+                showToast("Untuk layar penuh, tekan tombol <strong>F11</strong> pada keyboard Anda!");
+            });
         } else {
             const exitFS = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
             if (exitFS) exitFS.call(document);
@@ -958,18 +1202,18 @@
         } else {
             fsIcon.className = 'bi bi-arrows-fullscreen';
             fsLabel.textContent = 'Layar Penuh [F11]';
+            if (isLocked) {
+                setTimeout(() => {
+                    if (isLocked) {
+                        requestAppFullscreen().then(() => lockKeyboardKeys());
+                    }
+                }, 150);
+            }
         }
     }
 
     document.addEventListener('fullscreenchange', updateFsButtonState);
     document.addEventListener('webkitfullscreenchange', updateFsButtonState);
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'f' || e.key === 'F') {
-            if (['input', 'textarea', 'select'].includes(document.activeElement.tagName.toLowerCase())) return;
-            toggleTrueFullscreen();
-        }
-    });
 
     // 3. CHART.JS CONFIGURATION (Curated Dark Slate, High Legibility, Zero Color Clash)
     let chartData = @json($data['charts']);
@@ -1459,7 +1703,7 @@
     const FULL_CIRCUMFERENCE = 44;
 
     async function fetchDashboardUpdates() {
-        countdownEl.textContent = 'Sync...';
+        if (countdownEl) countdownEl.textContent = 'Sync...';
         try {
             const res = await fetch('{{ route("standby.data") }}');
             if (!res.ok) throw new Error('Network response not ok');
@@ -1478,11 +1722,14 @@
 
     function triggerPulseWave() {
         const kpiRow = document.getElementById('kpiRowContainer');
-        kpiRow.classList.add('sync-wave-active');
-        setTimeout(() => kpiRow.classList.remove('sync-wave-active'), 900);
+        if (kpiRow) {
+            kpiRow.classList.add('sync-wave-active');
+            setTimeout(() => kpiRow.classList.remove('sync-wave-active'), 900);
+        }
     }
 
     function updateRingProgress() {
+        if (!circleBar || !countdownEl) return;
         const fraction = secondsRemaining / REFRESH_INTERVAL;
         const offset = FULL_CIRCUMFERENCE * (1 - fraction);
         circleBar.style.strokeDashoffset = offset;
@@ -1558,7 +1805,7 @@
     }, 1000);
 
     // Manual Refresh Trigger
-    document.getElementById('btnSyncTrigger').addEventListener('click', () => {
+    document.getElementById('btnSyncTrigger')?.addEventListener('click', () => {
         fetchDashboardUpdates();
     });
 </script>

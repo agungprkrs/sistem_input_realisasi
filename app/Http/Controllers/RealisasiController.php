@@ -6,6 +6,7 @@ use App\Models\Realisasi;
 use App\Models\RealisasiLog;
 use App\Models\Kontrak;
 use App\Services\RealisasiImportService;
+use App\Services\InvoiceRealisasiSyncService;
 use App\Traits\LogsActivity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -432,6 +433,9 @@ class RealisasiController extends Controller
 
         // UPDATE — ID tetap sama, BUKAN insert baru
         $realisasi->update($validated);
+
+        // Dua Arah: Sinkronkan status ke modul Invoice
+        app(InvoiceRealisasiSyncService::class)->syncRealisasiToInvoice($realisasi, $validated['status'] ?? null);
 
         if ($request->has('service_manager') && !empty($request->service_manager) && !empty($validated['project_id'])) {
             \App\Models\Kontrak::updateOrCreate(

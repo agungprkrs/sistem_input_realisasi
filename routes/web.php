@@ -129,7 +129,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/monitoring/cost-kontrak', [CostKontrakController::class, 'index'])->name('monitoring.cost-kontrak')->middleware('role:admin,dmo,osm_service_manager,procurement');
 
         // Pilar 3: Monitoring Invoice Vendor (Prognosa vs Actual)
-        Route::get('/monitoring/invoice-vendor', [VendorInvoiceController::class, 'index'])->name('monitoring.invoice-vendor')->middleware('role:admin,dmo,procurement');
+        Route::get('/monitoring/invoice-vendor', [VendorInvoiceController::class, 'index'])->name('monitoring.invoice-vendor')->middleware('role:admin,dmo,procurement,osm_service_manager');
         Route::post('/monitoring/invoice-vendor/{id}/quick-update-status', [VendorInvoiceController::class, 'quickUpdateStatus'])->name('monitoring.invoice-vendor.update-status')->middleware('role:admin,dmo');
 
         // Input & Kelola Detail Invoice Vendor (Admin, Procurement, DMO)

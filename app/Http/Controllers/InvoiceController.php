@@ -11,6 +11,7 @@ use App\Models\Realisasi;
 use App\Models\Kontrak;
 use App\Models\Basto;
 use App\Traits\LogsActivity;
+use App\Services\InvoiceRealisasiSyncService;
 use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -232,6 +233,9 @@ class InvoiceController extends Controller
             }
         }
 
+        // Sinkronisasi status dan relasi ke Realisasi
+        app(InvoiceRealisasiSyncService::class)->syncInvoiceToRealisasi($invoice);
+
         $this->logActivity(
             'CREATE',
             'invoice',
@@ -334,6 +338,9 @@ class InvoiceController extends Controller
             ->update([
                 'vendor' => $invoice->customer,
             ]);
+
+        // Sinkronisasi status dan relasi ke Realisasi
+        app(InvoiceRealisasiSyncService::class)->syncInvoiceToRealisasi($invoice);
 
         $this->logActivity(
             'UPDATE',
@@ -517,12 +524,8 @@ class InvoiceController extends Controller
 
             $invoice->update($updateData);
 
-            // Auto-sync status realisasi terkait menjadi PAID jika invoice telah lunas
-            if ($newStatus === 'paid' && $invoice->project_id) {
-                Realisasi::where('project_id', $invoice->project_id)
-                    ->where('status', '!=', 'PAID')
-                    ->update(['status' => 'PAID']);
-            }
+            // Auto-sync status realisasi terkait menjadi PAID jika invoice telah lunas (atau PROSES jika partial)
+            app(InvoiceRealisasiSyncService::class)->syncInvoiceToRealisasi($invoice);
         });
 
         $logDetails = [
@@ -652,6 +655,9 @@ class InvoiceController extends Controller
                         'payment_amount' => $newPaymentAmount,
                         'payment_status' => $newStatus
                     ]);
+
+                    // Auto-sync status realisasi terkait
+                    app(InvoiceRealisasiSyncService::class)->syncInvoiceToRealisasi($invoice);
                 });
 
                 $successCount++;

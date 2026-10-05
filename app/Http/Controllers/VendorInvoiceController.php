@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Realisasi;
 use App\Models\Prognosa;
 use App\Models\Kontrak;
+use App\Services\InvoiceRealisasiSyncService;
 use Illuminate\Support\Facades\DB;
 
 class VendorInvoiceController extends Controller
@@ -165,6 +166,9 @@ class VendorInvoiceController extends Controller
         $newStatus = strtoupper($validated['status']);
 
         $realisasi->update(['status' => $newStatus]);
+
+        // Dua Arah: Sinkronkan status ke entitas Invoice terkait
+        app(InvoiceRealisasiSyncService::class)->syncRealisasiToInvoice($realisasi, $newStatus);
 
         if (class_exists(\App\Models\ActivityLog::class)) {
             \App\Models\ActivityLog::create([
