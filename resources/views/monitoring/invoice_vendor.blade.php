@@ -722,7 +722,7 @@
                                 @endif
                             </td>
                             <td class="text-center">
-                                @if(auth()->user()->hasRole('admin') || auth()->user()->hasRole('dmo'))
+                                @if(auth()->user()->hasRole('admin') || auth()->user()->hasRole('dmo') || auth()->user()->hasRole('procurement'))
                                     <div class="dropdown d-inline-block">
                                         <button class="btn btn-sm btn-outline-primary dropdown-toggle py-0.5 px-2 rounded-2 fw-semibold" style="font-size: 0.75rem;" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                                             Ubah

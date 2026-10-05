@@ -130,7 +130,7 @@ Route::middleware(['auth'])->group(function () {
 
         // Pilar 3: Monitoring Invoice Vendor (Prognosa vs Actual)
         Route::get('/monitoring/invoice-vendor', [VendorInvoiceController::class, 'index'])->name('monitoring.invoice-vendor')->middleware('role:admin,dmo,procurement,osm_service_manager');
-        Route::post('/monitoring/invoice-vendor/{id}/quick-update-status', [VendorInvoiceController::class, 'quickUpdateStatus'])->name('monitoring.invoice-vendor.update-status')->middleware('role:admin,dmo');
+        Route::post('/monitoring/invoice-vendor/{id}/quick-update-status', [VendorInvoiceController::class, 'quickUpdateStatus'])->name('monitoring.invoice-vendor.update-status')->middleware('role:admin,dmo,procurement');
 
         // Input & Kelola Detail Invoice Vendor (Admin, Procurement, DMO)
         Route::middleware('role:admin,procurement,dmo')->group(function () {
@@ -154,6 +154,7 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/orders', [ProcurementController::class, 'storeOrder'])->name('procurement.orders.store');
             Route::get('/verification', [ProcurementController::class, 'verification'])->name('procurement.verification');
             Route::post('/verification/{id}/complete', [ProcurementController::class, 'completeVerification'])->name('procurement.verification.complete');
+            Route::post('/orders/{id}/verify', [ProcurementController::class, 'completeVerification'])->name('procurement.orders.verify');
         });
 
         // ---------------------------------------------------------------------

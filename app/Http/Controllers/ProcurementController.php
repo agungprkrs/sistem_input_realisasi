@@ -264,6 +264,17 @@ class ProcurementController extends Controller
         $po = PurchaseOrder::findOrFail($id);
         $po->update(['status' => 'completed']);
 
-        return back()->with('success', "PO [{$po->po_number}] telah terverifikasi 3-Way Match secara sah.");
+        // Sesuai Diagram Alur Bisnis Step 11:
+        // "Sahkan Match: PO COMPLETED -> Status tagihan vendor: PAID. Pengadaan tuntas & siap pencairan kas"
+        $realisasis = \App\Models\Realisasi::where('project_id', $po->project_id)->get();
+        foreach ($realisasis as $r) {
+            $r->update(['status' => 'PAID']);
+            if (class_exists(\App\Services\InvoiceRealisasiSyncService::class)) {
+                app(\App\Services\InvoiceRealisasiSyncService::class)->syncRealisasiToInvoice($r, 'PAID');
+            }
+        }
+        \App\Models\Invoice::where('project_id', $po->project_id)->update(['payment_status' => 'paid']);
+
+        return back()->with('success', "PO [{$po->po_number}] telah terverifikasi 3-Way Match secara sah dan status tagihan vendor telah menjadi PAID (Selesai).");
     }
 }

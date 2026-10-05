@@ -140,7 +140,19 @@ class BastoController extends Controller
             'project_id', 'project_name', 'service_manager',
             'contract_number', 'project_value', 'start_date', 'end_date', 'costbased', 'resource_management'
         ]);
-        $smList      = User::where('role', 'osm_service_manager')->where('status', 'active')->get();
+
+        $projectIds = $kontrakList->pluck('project_id')->filter()->unique()->toArray();
+        $realisasiSums = Realisasi::whereIn('project_id', $projectIds)
+            ->groupBy('project_id')
+            ->select('project_id', \Illuminate\Support\Facades\DB::raw('SUM(realisasi_biaya_final) as total_spent'))
+            ->pluck('total_spent', 'project_id');
+
+        foreach ($kontrakList as $k) {
+            $spent = (float) ($realisasiSums[$k->project_id] ?? 0);
+            $k->total_realisasi = $spent;
+        }
+
+        $smList = User::where('role', 'osm_service_manager')->where('status', 'active')->get();
 
         return view('basto.create', compact('kontrakList', 'smList'));
     }

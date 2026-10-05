@@ -101,7 +101,7 @@
                             <span class="fw-bold text-dark small">Rp {{ number_format($po->po_amount, 0, ',', '.') }}</span>
                             
                             @if($po->status != 'completed')
-                                <form action="{{ route('procurement.orders.verify', $po->id) }}" method="POST" onsubmit="return confirm('Konfirmasi verifikasi 3-Way Match untuk PO {{ $po->po_number }}?');">
+                                <form action="{{ route('procurement.verification.complete', $po->id) }}" method="POST" onsubmit="return confirm('Konfirmasi verifikasi 3-Way Match untuk PO {{ $po->po_number }}?');">
                                     @csrf
                                     <button type="submit" class="btn btn-xs btn-success py-0 px-2" style="font-size: 0.7rem;">
                                         <i class="bi bi-check-lg me-1"></i> Sahkan Match

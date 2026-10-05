@@ -52,12 +52,16 @@
                                 <select name="project_id" id="projectIdSelect" class="form-select rounded-3 shadow-none" required>
                                     <option value="">-- Pilih Project --</option>
                                     @foreach($kontrakList as $k)
+                                        @php
+                                            $autoCostValue = (isset($k->total_realisasi) && $k->total_realisasi > 0) ? $k->total_realisasi : ($k->project_value ?? '');
+                                            $autoCostBased = (!empty($k->costbased) && (float)$k->costbased > 0) ? $k->costbased : ($k->project_value ?? '');
+                                        @endphp
                                         <option value="{{ $k->project_id }}"
                                                 data-name="{{ $k->project_name }}"
                                                 data-sm="{{ $k->service_manager }}"
                                                 data-cost-no="{{ $k->contract_number ?? '' }}"
-                                                data-cost-value="{{ $k->project_value ?? '' }}"
-                                                data-cost-based="{{ $k->costbased ?? '' }}"
+                                                data-cost-value="{{ $autoCostValue }}"
+                                                data-cost-based="{{ $autoCostBased }}"
                                                 data-cost-start="{{ $k->start_date ? \Carbon\Carbon::parse($k->start_date)->format('Y-m-d') : '' }}"
                                                 data-cost-end="{{ $k->end_date ? \Carbon\Carbon::parse($k->end_date)->format('Y-m-d') : '' }}"
                                                 data-supply-chain="{{ $k->resource_management ?? '' }}"
