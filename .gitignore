@@ -20,3 +20,13 @@ yarn-error.log
 *.crswap
 *.stackdump
 
+# Dokumen PKL, Proposal, & Laporan
+PROPOSAL_*.md
+LAPORAN_*.md
+*.drawio
+*.drawio.*
+*.mp4
+*.py
+grep.exe.stackdump
+image.png
+/storage/jurnal_referensi/
