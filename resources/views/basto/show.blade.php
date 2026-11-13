@@ -203,20 +203,61 @@
                     </div>
                 </div>
 
-                @if($basto->attachment_file)
+                @php
+                    $allAttachments = $basto->all_attachments;
+                @endphp
+
+                @if(!empty($allAttachments))
                 <div class="mb-4">
-                    <p class="text-muted small mb-1">Berkas Fisik BASTO (Bertanda Tangan Basah)</p>
-                    <div class="d-flex align-items-center justify-content-between p-3 border rounded-3 bg-light">
-                        <div class="d-flex align-items-center gap-2">
-                            <i class="bi bi-file-earmark-pdf-fill text-danger fs-3"></i>
-                            <div>
-                                <div class="fw-bold text-dark">{{ $basto->basto_number }}.pdf</div>
-                                <div class="text-muted small">Format PDF Dokumen Fisik</div>
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <p class="text-muted small mb-0 fw-semibold">Berkas Lampiran Dokumen BASTO ({{ count($allAttachments) }} Berkas)</p>
+                        <span class="badge bg-light text-muted border" style="font-size:0.7rem;">Multi-Format Dokumen</span>
+                    </div>
+
+                    <div class="d-flex flex-column gap-2">
+                        @foreach($allAttachments as $idx => $att)
+                            @php
+                                $ext = strtolower($att['ext'] ?? pathinfo($att['path'] ?? '', PATHINFO_EXTENSION));
+                                $fileName = $att['name'] ?? ($basto->basto_number . ($idx > 0 ? "_{$idx}" : "") . '.' . $ext);
+                                $isPdf = ($ext === 'pdf');
+                                $isImg = in_array($ext, ['png', 'jpg', 'jpeg', 'webp']);
+                                
+                                $iconClass = 'bi-file-earmark-text-fill text-secondary';
+                                if ($isPdf) $iconClass = 'bi-file-earmark-pdf-fill text-danger';
+                                elseif (in_array($ext, ['doc', 'docx'])) $iconClass = 'bi-file-earmark-word-fill text-primary';
+                                elseif (in_array($ext, ['xls', 'xlsx', 'csv'])) $iconClass = 'bi-file-earmark-excel-fill text-success';
+                                elseif ($isImg) $iconClass = 'bi-file-earmark-image-fill text-info';
+                                elseif (in_array($ext, ['zip', 'rar'])) $iconClass = 'bi-file-earmark-zip-fill text-warning';
+
+                                $fileSize = '';
+                                if (!empty($att['size'])) {
+                                    $sizeKb = $att['size'] / 1024;
+                                    $fileSize = $sizeKb > 1024 ? number_format($sizeKb / 1024, 2) . ' MB' : number_format($sizeKb, 1) . ' KB';
+                                }
+                            @endphp
+                            <div class="d-flex align-items-center justify-content-between p-3 border rounded-3 bg-light">
+                                <div class="d-flex align-items-center gap-3 text-truncate me-2">
+                                    <i class="bi {{ $iconClass }} fs-3 flex-shrink-0"></i>
+                                    <div class="text-truncate">
+                                        <div class="fw-bold text-dark text-truncate" title="{{ $fileName }}">{{ $fileName }}</div>
+                                        <div class="text-muted small">
+                                            Format: <span class="badge bg-secondary-subtle text-secondary uppercase">{{ strtoupper($ext) }}</span>
+                                            @if($fileSize) • {{ $fileSize }} @endif
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                    @if($isPdf || $isImg)
+                                    <a href="{{ route('basto.attachment', ['basto' => $basto->id, 'index' => $idx]) }}" target="_blank" class="btn btn-sm btn-outline-primary fw-bold rounded-3 px-3 py-1.5" title="Buka Pratinjau">
+                                        <i class="bi bi-box-arrow-up-right me-1"></i> Buka
+                                    </a>
+                                    @endif
+                                    <a href="{{ route('basto.attachment', ['basto' => $basto->id, 'index' => $idx]) }}" download class="btn btn-sm btn-outline-secondary fw-semibold rounded-3 px-3 py-1.5" title="Unduh Berkas">
+                                        <i class="bi bi-download me-1"></i> Unduh
+                                    </a>
+                                </div>
                             </div>
-                        </div>
-                        <a href="{{ route('basto.attachment', $basto->id) }}" target="_blank" class="btn btn-sm btn-outline-danger fw-bold rounded-3 px-3 py-1.5">
-                            <i class="bi bi-box-arrow-up-right me-1"></i> Buka / Unduh PDF
-                        </a>
+                        @endforeach
                     </div>
                 </div>
                 @endif
@@ -933,8 +974,8 @@
                         <label class="form-label fw-bold text-dark small mb-1">
                             <i class="bi bi-cloud-arrow-up-fill text-primary me-1"></i> Unggah Berkas Fisik Pengganti / Revisi <span class="text-danger">*</span>
                         </label>
-                        <input type="file" name="attachment_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.webp" required>
-                        <div class="form-text text-muted" style="font-size:0.75rem;">Format diperbolehkan: PDF, JPG, PNG, WebP. Ukuran maks: 10MB. Pastikan tanda tangan & cap basah terbaca jelas.</div>
+                        <input type="file" name="attachment_file" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.webp,.zip,.rar" required>
+                        <div class="form-text text-muted" style="font-size:0.75rem;">Format diperbolehkan: PDF, Word (DOC/DOCX), Excel (XLS/XLSX), Gambar, ZIP, RAR. Ukuran maks: 25MB. Pastikan berkas relevan dengan verifikasi QC.</div>
                     </div>
 
                     <div class="mb-2">

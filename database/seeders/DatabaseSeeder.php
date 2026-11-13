@@ -23,10 +23,12 @@ class DatabaseSeeder extends Seeder
         $this->command->info("Starting real data import from Excel: Book1.xlsx...");
 
         // 1. Truncate tables
+        \Illuminate\Support\Facades\Schema::disableForeignKeyConstraints();
         DB::table('realisasi')->truncate();
         DB::table('kontrak')->truncate();
         DB::table('prognosa')->truncate();
         DB::table('realisasi_logs')->truncate();
+        \Illuminate\Support\Facades\Schema::enableForeignKeyConstraints();
 
         $spreadsheet = IOFactory::load($file);
 
@@ -138,8 +140,9 @@ class DatabaseSeeder extends Seeder
         $this->command->info("Prognosa: {$pInserted} rows inserted.");
 
         // 5. Seed Users for Auth/RBAC
-        $this->command->info("Seeding users...");
+        \Illuminate\Support\Facades\Schema::disableForeignKeyConstraints();
         DB::table('users')->truncate();
+        \Illuminate\Support\Facades\Schema::enableForeignKeyConstraints();
 
         $users = [
             [
@@ -308,6 +311,36 @@ class DatabaseSeeder extends Seeder
                 'email' => 'finance@pgncom.co.id',
                 'password' => \Illuminate\Support\Facades\Hash::make('password'),
                 'role' => 'finance',
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'name' => 'QC Inspector 2',
+                'username' => 'qc2',
+                'email' => 'qc2@pgncom.co.id',
+                'password' => \Illuminate\Support\Facades\Hash::make('password'),
+                'role' => 'osm_qc',
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'name' => 'Reza Procurement',
+                'username' => 'procurement',
+                'email' => 'reza@pgncom.co.id',
+                'password' => \Illuminate\Support\Facades\Hash::make('password'),
+                'role' => 'procurement',
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'name' => 'System Administrator',
+                'username' => 'admin',
+                'email' => 'admin@pgncom.co.id',
+                'password' => \Illuminate\Support\Facades\Hash::make('password'),
+                'role' => 'admin',
                 'status' => 'active',
                 'created_at' => now(),
                 'updated_at' => now(),

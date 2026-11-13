@@ -16,9 +16,11 @@ class MasterDataController extends Controller
 {
     public function __construct()
     {
-        $this->middleware(['auth', 'role:admin,dmo']);
+        $this->middleware(['auth']);
+        $this->middleware('role:admin,dmo,osm_service_manager,osm_qc')->only(['index']);
         $this->middleware('role:admin')->only(['updateSigners']);
         $this->middleware('role:dmo')->only(['storeProject', 'updateProject', 'deleteProject']);
+        $this->middleware('role:admin,dmo')->only(['sync', 'storeVendor', 'updateVendor', 'deleteVendor', 'storeClient', 'updateClient', 'deleteClient']);
     }
 
     public function index(Request $request)
@@ -26,8 +28,30 @@ class MasterDataController extends Controller
         $tab = $request->input('tab', 'projects');
         $search = $request->input('search');
 
+        $user = auth()->user();
+        $isSM = $user && $user->hasRole('osm_service_manager') && !$user->hasRole('admin') && !$user->hasRole('osm_qc');
+
         // Master Proyek & Pagu Kontrak
         $projectQuery = Kontrak::query();
+
+        // Service Manager hanya melihat proyek binaannya sendiri (bukan milik SM lain)
+        if ($isSM) {
+            $smNames = $user->getSupervisedServiceManagers();
+            $uName = strtoupper(trim($user->name));
+            $uUname = strtoupper(trim($user->username));
+            if (!in_array($uName, $smNames)) $smNames[] = $uName;
+            if (!in_array($uUname, $smNames)) $smNames[] = $uUname;
+
+            $projectQuery->where(function($q) use ($smNames, $user) {
+                $q->whereIn('service_manager', $smNames)
+                  ->orWhere('service_manager', $user->name)
+                  ->orWhere('service_manager', $user->username)
+                  ->orWhereHas('addendums', function($aq) use ($user) {
+                      $aq->where('sm_user_id', $user->id);
+                  });
+            });
+        }
+
         if ($search && $tab === 'projects') {
             $projectQuery->where(function($q) use ($search) {
                 $q->where('project_id', 'like', "%{$search}%")
@@ -37,7 +61,7 @@ class MasterDataController extends Controller
                   ->orWhere('contract_number', 'like', "%{$search}%");
             });
         }
-        $projects = $projectQuery->orderBy('project_id', 'asc')->paginate(15, ['*'], 'project_page');
+        $projects = $projectQuery->with(['addendums.dmoUser', 'addendums.smUser'])->orderBy('project_id', 'asc')->paginate(15, ['*'], 'project_page');
 
         // Agregasi realisasi per project_id untuk live budget calculation
         $allProjectIds = Kontrak::pluck('project_id')->toArray();
@@ -47,9 +71,18 @@ class MasterDataController extends Controller
             ->pluck('total_spent', 'project_id')
             ->toArray();
 
-        $totalProjects = Kontrak::count();
-        $totalPagu = (float) Kontrak::sum('project_value');
-        $totalRealisasiPagu = (float) Realisasi::sum('realisasi_biaya_final');
+        // Hitung ringkasan statistik (KPI) sesuai lingkup peran
+        if ($isSM) {
+            $scopedProjectIds = (clone $projectQuery)->pluck('project_id')->toArray();
+            $totalProjects = count($scopedProjectIds);
+            $totalPagu = (float) (clone $projectQuery)->sum('project_value');
+            $totalRealisasiPagu = (float) Realisasi::whereIn('project_id', $scopedProjectIds)->sum('realisasi_biaya_final');
+        } else {
+            // Admin, DMO, dan QC melihat keseluruhan (global monitoring)
+            $totalProjects = Kontrak::count();
+            $totalPagu = (float) Kontrak::sum('project_value');
+            $totalRealisasiPagu = (float) Realisasi::sum('realisasi_biaya_final');
+        }
 
         // Service Manager & Client lists untuk formulir modal
         $smDropdownList = User::where('role', 'osm_service_manager')->orderBy('name')->pluck('name')->toArray();
@@ -295,30 +328,52 @@ class MasterDataController extends Controller
             'project_value'    => 'required',
             'service_manager'  => 'nullable|string|max:150',
             'project_client'   => 'nullable|string|max:100',
-            'tahun'            => 'nullable|integer',
+            'tahun'            => 'nullable|integer|min:2000|max:2099',
+            'tahun_selesai'    => 'nullable|integer|min:2000|max:2099|gte:tahun',
+            'start_date'       => 'nullable|date',
+            'end_date'         => 'nullable|date|after_or_equal:start_date',
             'contract_number'  => 'nullable|string|max:255',
             'amandemen'        => 'nullable|string',
         ], [
-            'project_id.required'   => 'Kode Project ID wajib diisi.',
-            'project_id.unique'     => 'Project ID tersebut sudah terdaftar di master kontrak.',
-            'project_name.required' => 'Nama lengkap proyek wajib diisi.',
-            'project_value.required'=> 'Nilai Pagu Anggaran wajib diisi.',
+            'project_id.required'     => 'Kode Project ID wajib diisi.',
+            'project_id.unique'       => 'Project ID tersebut sudah terdaftar di master kontrak.',
+            'project_name.required'   => 'Nama lengkap proyek wajib diisi.',
+            'project_value.required'  => 'Nilai Pagu Anggaran wajib diisi.',
+            'tahun_selesai.gte'       => 'Tahun akhir anggaran tidak boleh lebih kecil dari tahun awal.',
+            'end_date.after_or_equal' => 'Tanggal selesai kontrak tidak boleh mendahului tanggal mulai.',
         ]);
 
         $rawVal = $request->input('project_value');
         $cleanVal = preg_replace('/[^\d]/', '', (string) $rawVal);
         $projectValue = !empty($cleanVal) ? (float) $cleanVal : 0;
 
+        $tahun = $request->tahun;
+        if (!$tahun && $request->start_date) {
+            $tahun = (int) date('Y', strtotime($request->start_date));
+        }
+        if (!$tahun) {
+            $tahun = (int) date('Y');
+        }
+
+        $tahunSelesai = $request->tahun_selesai;
+        if (!$tahunSelesai && $request->end_date) {
+            $tahunSelesai = (int) date('Y', strtotime($request->end_date));
+        }
+
         $kontrak = Kontrak::create([
-            'project_id'       => strtoupper(trim($request->project_id)),
-            'project_name'     => trim($request->project_name),
-            'project_value'    => $projectValue,
-            'service_manager'  => $request->service_manager ? strtoupper(trim($request->service_manager)) : null,
-            'project_client'   => $request->project_client ? trim($request->project_client) : 'PT PGN Tbk',
-            'tahun'            => $request->tahun ?: date('Y'),
-            'contract_number'  => $request->contract_number ? trim($request->contract_number) : null,
-            'status'           => 'ACTIVE',
-            'amandemen'        => $request->amandemen ? trim($request->amandemen) : null,
+            'project_id'              => strtoupper(trim($request->project_id)),
+            'project_name'            => trim($request->project_name),
+            'project_value'           => $projectValue,
+            'original_project_value'  => $projectValue,
+            'service_manager'         => $request->service_manager ? strtoupper(trim($request->service_manager)) : null,
+            'project_client'          => $request->project_client ? trim($request->project_client) : 'PT PGN Tbk',
+            'tahun'                   => $tahun,
+            'tahun_selesai'           => $tahunSelesai ?: null,
+            'start_date'              => $request->start_date ?: null,
+            'end_date'                => $request->end_date ?: null,
+            'contract_number'         => $request->contract_number ? trim($request->contract_number) : null,
+            'status'                  => 'ACTIVE',
+            'amandemen'               => $request->amandemen ? trim($request->amandemen) : null,
         ]);
 
         ActivityLog::log(
@@ -347,14 +402,19 @@ class MasterDataController extends Controller
             'project_value'    => 'required',
             'service_manager'  => 'nullable|string|max:150',
             'project_client'   => 'nullable|string|max:100',
-            'tahun'            => 'nullable|integer',
+            'tahun'            => 'nullable|integer|min:2000|max:2099',
+            'tahun_selesai'    => 'nullable|integer|min:2000|max:2099|gte:tahun',
+            'start_date'       => 'nullable|date',
+            'end_date'         => 'nullable|date|after_or_equal:start_date',
             'contract_number'  => 'nullable|string|max:255',
             'amandemen'        => 'nullable|string',
         ], [
-            'project_id.required'   => 'Kode Project ID wajib diisi.',
-            'project_id.unique'     => 'Project ID tersebut sudah digunakan pada proyek lain.',
-            'project_name.required' => 'Nama lengkap proyek wajib diisi.',
-            'project_value.required'=> 'Nilai Pagu Anggaran wajib diisi.',
+            'project_id.required'     => 'Kode Project ID wajib diisi.',
+            'project_id.unique'       => 'Project ID tersebut sudah digunakan pada proyek lain.',
+            'project_name.required'   => 'Nama lengkap proyek wajib diisi.',
+            'project_value.required'  => 'Nilai Pagu Anggaran wajib diisi.',
+            'tahun_selesai.gte'       => 'Tahun akhir anggaran tidak boleh lebih kecil dari tahun awal.',
+            'end_date.after_or_equal' => 'Tanggal selesai kontrak tidak boleh mendahului tanggal mulai.',
         ]);
 
         $oldData = $kontrak->toArray();
@@ -362,13 +422,29 @@ class MasterDataController extends Controller
         $cleanVal = preg_replace('/[^\d]/', '', (string) $rawVal);
         $projectValue = !empty($cleanVal) ? (float) $cleanVal : 0;
 
+        $tahun = $request->tahun;
+        if (!$tahun && $request->start_date) {
+            $tahun = (int) date('Y', strtotime($request->start_date));
+        }
+        if (!$tahun) {
+            $tahun = $kontrak->tahun ?: (int) date('Y');
+        }
+
+        $tahunSelesai = $request->tahun_selesai;
+        if (!$tahunSelesai && $request->end_date) {
+            $tahunSelesai = (int) date('Y', strtotime($request->end_date));
+        }
+
         $kontrak->update([
             'project_id'       => strtoupper(trim($request->project_id)),
             'project_name'     => trim($request->project_name),
             'project_value'    => $projectValue,
             'service_manager'  => $request->service_manager ? strtoupper(trim($request->service_manager)) : null,
             'project_client'   => $request->project_client ? trim($request->project_client) : 'PT PGN Tbk',
-            'tahun'            => $request->tahun ?: ($kontrak->tahun ?: date('Y')),
+            'tahun'            => $tahun,
+            'tahun_selesai'    => $tahunSelesai ?: null,
+            'start_date'       => $request->start_date ?: null,
+            'end_date'         => $request->end_date ?: null,
             'contract_number'  => $request->contract_number ? trim($request->contract_number) : null,
             'amandemen'        => $request->amandemen ? trim($request->amandemen) : null,
         ]);

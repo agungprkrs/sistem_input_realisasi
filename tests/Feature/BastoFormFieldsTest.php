@@ -76,4 +76,64 @@ class BastoFormFieldsTest extends TestCase
         $showResponse->assertSee($testData['supply_chain']);
         $showResponse->assertSee('Informasi Finansial &amp; Kontrak (Cost &amp; Supply Chain)', false);
     }
+
+    public function test_dmo_can_submit_basto_with_multiple_files_and_various_formats()
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+
+        $dmo = User::where('role', 'dmo')->first();
+        $sm  = User::where('role', 'osm_service_manager')->first();
+
+        $pdfFile = \Illuminate\Http\UploadedFile::fake()->create('basto_fisik.pdf', 500, 'application/pdf');
+        $docxFile = \Illuminate\Http\UploadedFile::fake()->create('basto_lampiran.docx', 300, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        $xlsxFile = \Illuminate\Http\UploadedFile::fake()->create('basto_rekap.xlsx', 250, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+        $testData = [
+            'project_id'      => 'PROJ-TEST-MULTI-FORMAT',
+            'project_name'    => 'Pengadaan Testing Multi Format BASTO',
+            'cost_no'         => 'PO-2026-TEST-MULTI',
+            'cost_value'      => '', // Biarkan kosong sesuai instruksi user
+            'cost_based'      => 100000000.00,
+            'supply_chain'    => 'PT Rekan Prima Solusi',
+            'sm_user_id'      => $sm->id,
+            'notes'           => 'Multi attachment test',
+            'attachments'     => [$pdfFile, $docxFile, $xlsxFile],
+        ];
+
+        $response = $this->actingAs($dmo)->post(route('basto.store'), $testData);
+
+        $basto = Basto::where('project_id', 'PROJ-TEST-MULTI-FORMAT')->first();
+        $this->assertNotNull($basto);
+        $response->assertRedirect(route('basto.show', $basto->id));
+
+        // Cost value should be null/empty
+        $this->assertNull($basto->cost_value);
+
+        // Attachments should contain 3 files
+        $this->assertNotNull($basto->attachments);
+        $this->assertCount(3, $basto->attachments);
+        $this->assertEquals('basto_fisik.pdf', $basto->attachments[0]['name']);
+        $this->assertEquals('basto_lampiran.docx', $basto->attachments[1]['name']);
+        $this->assertEquals('basto_rekap.xlsx', $basto->attachments[2]['name']);
+
+        // Legacy attachment_file should point to first file
+        $this->assertEquals($basto->attachments[0]['path'], $basto->attachment_file);
+
+        // Test downloading each attachment
+        $dl0 = $this->actingAs($dmo)->get(route('basto.attachment', ['basto' => $basto->id, 'index' => 0]));
+        $dl0->assertStatus(200);
+
+        $dl1 = $this->actingAs($dmo)->get(route('basto.attachment', ['basto' => $basto->id, 'index' => 1]));
+        $dl1->assertStatus(200);
+
+        $dl2 = $this->actingAs($dmo)->get(route('basto.attachment', ['basto' => $basto->id, 'index' => 2]));
+        $dl2->assertStatus(200);
+
+        // Test show view displays all files
+        $showResp = $this->actingAs($dmo)->get(route('basto.show', $basto->id));
+        $showResp->assertStatus(200);
+        $showResp->assertSee('basto_fisik.pdf');
+        $showResp->assertSee('basto_lampiran.docx');
+        $showResp->assertSee('basto_rekap.xlsx');
+    }
 }

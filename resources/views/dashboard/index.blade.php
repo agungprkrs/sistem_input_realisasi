@@ -448,6 +448,35 @@
     @media (max-width: 575.98px) {
         .kpi-row .col { flex: 0 0 50%; max-width: 50%; }
     }
+
+    /* Clean Dashboard Pagination Styles */
+    .dashboard-pagination .page-link {
+        font-size: 0.76rem;
+        padding: 0.28rem 0.62rem;
+        border-radius: 6px;
+        color: #475569;
+        border-color: #E2E8F0;
+        font-weight: 600;
+        background-color: #FFFFFF;
+        transition: all 0.15s ease;
+    }
+    .dashboard-pagination .page-link:hover {
+        background-color: #EFF6FF;
+        color: #1D4ED8;
+        border-color: #BFDBFE;
+    }
+    .dashboard-pagination .page-item.active .page-link {
+        background-color: #2563EB;
+        border-color: #2563EB;
+        color: #FFFFFF;
+        box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25);
+    }
+    .dashboard-pagination .page-item.disabled .page-link {
+        color: #94A3B8;
+        background-color: #F8FAFC;
+        border-color: #E2E8F0;
+        cursor: not-allowed;
+    }
 </style>
 @endpush
 
@@ -493,6 +522,116 @@
     </div>
 </div>
 
+{{-- INFORMASI AMANDEMEN KONTRAK TERKINI (SARAN 3) --}}
+@if(isset($recentAddendums) && $recentAddendums->isNotEmpty())
+<div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden" 
+     style="background: linear-gradient(135deg, #F0F9FF 0%, #FFFFFF 100%); border: 1px solid #BAE6FD !important; border-left: 5px solid #0284C7 !important;">
+    <div class="card-body p-3 p-md-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-2 mb-3 border-bottom border-light-subtle">
+            <div class="d-flex align-items-center gap-2.5">
+                <div class="rounded-3 d-flex align-items-center justify-content-center shadow-xs" 
+                     style="width: 36px; height: 36px; background: linear-gradient(135deg, #0284C7, #0369A1); color: #fff;">
+                    <i class="bi bi-file-earmark-diff-fill fs-5"></i>
+                </div>
+                <div>
+                    <div class="d-flex align-items-center gap-2">
+                        <h6 class="fw-bold text-dark mb-0 fs-6">Informasi &amp; Riwayat Amandemen Kontrak Terkini</h6>
+                        <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25" style="font-size: 0.68rem; font-weight: 700;">
+                            Resmi Berlaku
+                        </span>
+                    </div>
+                    <p class="text-muted mb-0 small" style="font-size: 0.76rem;">
+                        {{ auth()->user()->hasRole('osm_service_manager') ? 'Amandemen kontrak resmi yang baru dicatatkan oleh DMO untuk proyek supervisi Anda.' : 'Pencatatan amandemen kontrak resmi terkini oleh Data Management Officer (DMO).' }}
+                    </p>
+                </div>
+            </div>
+            <a href="{{ route('admin.master-data.index', ['tab' => 'projects']) }}" class="btn btn-sm btn-outline-primary bg-white rounded-pill px-3 fw-bold shadow-xs d-inline-flex align-items-center gap-1.5" style="font-size: 0.76rem;">
+                <i class="bi bi-folder2-open"></i>
+                <span>Buka Master Data &amp; Riwayat Lengkap</span>
+            </a>
+        </div>
+
+        <div class="row g-2.5">
+            @foreach($recentAddendums as $add)
+                @php
+                    $kRef = $add->kontrak_ref;
+                @endphp
+                <div class="col-lg-6 col-xl-4">
+                    <div class="card border rounded-3 p-3 h-100 bg-white shadow-2xs d-flex flex-column">
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                            <div style="min-width: 0; flex: 1;">
+                                <span class="badge bg-light text-dark border font-monospace fw-bold" style="font-size: 0.7rem;">
+                                    {{ $add->project_id }}
+                                </span>
+                                <h6 class="fw-bold text-dark mb-0 mt-1 text-truncate" style="font-size: 0.82rem;" title="{{ $kRef?->project_name ?? $add->project_id }}">
+                                    {{ $kRef?->project_name ?? $add->project_id }}
+                                </h6>
+                                <div class="text-muted small text-truncate" style="font-size: 0.7rem;">
+                                    Klien: {{ $kRef?->project_client ?? '-' }} &bull; SM: <strong>{{ $kRef?->service_manager ?? '-' }}</strong>
+                                </div>
+                            </div>
+                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle rounded-pill px-2.5 py-1 fw-bold font-monospace flex-shrink-0 text-truncate" 
+                                  style="font-size: 0.68rem; max-width: 140px;" 
+                                  title="{{ $add->full_number ?? $add->addendum_number }}" 
+                                  data-bs-toggle="tooltip">
+                                <i class="bi bi-file-earmark-text me-0.5"></i>{{ $add->addendum_number }}
+                            </span>
+                        </div>
+
+                        <div class="bg-light rounded-2 p-2 mb-2" style="font-size: 0.74rem;">
+                            @if(in_array($add->jenis_addendum, ['nilai_pagu', 'keduanya']))
+                                <div class="d-flex justify-content-between align-items-center mb-0.5">
+                                    <span class="text-muted">Perubahan Pagu:</span>
+                                    <span class="fw-bold {{ $add->nominal_perubahan > 0 ? 'text-success' : ($add->nominal_perubahan < 0 ? 'text-danger' : 'text-muted') }}">
+                                        {{ $add->nominal_perubahan > 0 ? '+' : '' }}Rp {{ number_format($add->nominal_perubahan, 0, ',', '.') }}
+                                    </span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center mb-0.5">
+                                    <span class="text-muted">Pagu Terkini:</span>
+                                    <span class="fw-bold text-dark font-monospace">Rp {{ number_format($add->pagu_baru, 0, ',', '.') }}</span>
+                                </div>
+                            @endif
+
+                            @if(in_array($add->jenis_addendum, ['jangka_waktu', 'keduanya']))
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="text-muted">Masa Kontrak Baru:</span>
+                                    <span class="fw-bold text-primary">s.d. {{ $add->tanggal_selesai_baru ? date('d/m/Y', strtotime($add->tanggal_selesai_baru)) : '-' }}</span>
+                                </div>
+                            @endif
+                        </div>
+
+                        <div class="p-2 rounded-2 border bg-light bg-opacity-50 mb-2" style="font-size: 0.73rem;">
+                            <div class="text-muted fw-semibold small mb-0.5">
+                                <i class="bi bi-journal-text me-1 text-primary"></i>Riwayat / Keterangan:
+                            </div>
+                            <div class="text-dark" style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35;" title="{{ $add->keterangan_alasan }}">
+                                {{ $add->keterangan_alasan }}
+                            </div>
+                        </div>
+
+                        <div class="d-flex align-items-center justify-content-between pt-2 border-top border-light-subtle mt-auto" style="font-size: 0.7rem;">
+                            <span class="text-muted">
+                                <i class="bi bi-calendar-event me-0.5"></i>{{ $add->created_at ? $add->created_at->format('d/m/Y') : '-' }}
+                            </span>
+                            <div class="d-flex gap-1.5 align-items-center">
+                                @if($add->file_surat_pdf)
+                                    <a href="{{ route('admin.master-data.addendums.file', $add->id) }}" target="_blank" class="btn btn-xs btn-outline-danger px-2 py-0.5 rounded-pill fw-semibold text-decoration-none">
+                                        <i class="bi bi-file-earmark-pdf me-0.5"></i>Unduh PDF
+                                    </a>
+                                @endif
+                                <a href="{{ route('admin.master-data.index', ['tab' => 'projects', 'search' => $add->project_id]) }}" class="btn btn-xs btn-light border px-2 py-0.5 rounded-pill fw-semibold text-decoration-none text-primary" title="Lihat riwayat lengkap di Master Data">
+                                    Detail <i class="bi bi-chevron-right ms-0.5"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </div>
+</div>
+@endif
+
 @if(auth()->check() && auth()->user()->hasRole(['dmo', 'admin']))
 {{-- DMO ACTION CENTER & OPERATIONAL COCKPIT --}}
 <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden" style="background: linear-gradient(135deg, #F8FAFC 0%, #EFF6FF 100%); border: 1px solid #E2E8F0 !important;">
@@ -504,19 +643,39 @@
                 </div>
                 <div>
                     <div class="d-flex align-items-center gap-2">
-                        <h6 class="fw-bold text-dark mb-0 fs-6">DMO Action Center &amp; Operational Cockpit</h6>
-                        <span class="badge rounded-pill" style="background: rgba(2, 132, 199, 0.12); color: #0284C7; font-weight: 700; font-size: 0.68rem; letter-spacing: 0.04em;">
-                            <i class="bi bi-person-badge me-1"></i>DATA MANAGEMENT OFFICER
-                        </span>
+                        @if(auth()->user()->hasRole('admin'))
+                            <h6 class="fw-bold text-dark mb-0 fs-6">Admin Action Center &amp; Operational Cockpit</h6>
+                            <span class="badge rounded-pill" style="background: rgba(30, 41, 59, 0.1); color: #0F172A; font-weight: 700; font-size: 0.68rem; letter-spacing: 0.04em;">
+                                <i class="bi bi-shield-lock-fill me-1 text-primary"></i>ADMINISTRATOR
+                            </span>
+                        @else
+                            <h6 class="fw-bold text-dark mb-0 fs-6">DMO Action Center &amp; Operational Cockpit</h6>
+                            <span class="badge rounded-pill" style="background: rgba(2, 132, 199, 0.12); color: #0284C7; font-weight: 700; font-size: 0.68rem; letter-spacing: 0.04em;">
+                                <i class="bi bi-person-badge me-1"></i>DATA MANAGEMENT OFFICER
+                            </span>
+                        @endif
                     </div>
-                    <p class="text-muted mb-0 small" style="font-size: 0.78rem;">Pusat kendali operasional BASTO, tindak lanjut revisi QC, dan verifikasi kelengkapan transaksi proyek.</p>
+                    <p class="text-muted mb-0 small" style="font-size: 0.78rem;">
+                        @if(auth()->user()->hasRole('admin'))
+                            Pusat supervisi kendali operasional BASTO, monitoring tindak lanjut revisi QC, dan verifikasi transaksi seluruh proyek.
+                        @else
+                            Pusat kendali operasional BASTO, tindak lanjut revisi QC, dan verifikasi kelengkapan transaksi proyek.
+                        @endif
+                    </p>
                 </div>
             </div>
             <div class="d-flex align-items-center gap-2">
+                @if(auth()->user()->hasRole('dmo'))
                 <a href="{{ route('basto.create') }}" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold shadow-sm d-inline-flex align-items-center gap-1.5" style="font-size: 0.78rem;">
                     <i class="bi bi-plus-circle-fill"></i>
                     <span>Buat BASTO Baru</span>
                 </a>
+                @else
+                <a href="{{ route('basto.index') }}" class="btn btn-sm btn-outline-secondary bg-white rounded-pill px-3 fw-bold shadow-sm d-inline-flex align-items-center gap-1.5" style="font-size: 0.78rem;">
+                    <i class="bi bi-clipboard2-check me-1 text-primary"></i>
+                    <span>Monitoring BASTO</span>
+                </a>
+                @endif
                 <a href="{{ route('realisasi.import.form') }}" class="btn btn-sm btn-outline-primary bg-white rounded-pill px-3 fw-bold shadow-sm d-inline-flex align-items-center gap-1.5" style="font-size: 0.78rem;">
                     <i class="bi bi-file-earmark-arrow-up-fill"></i>
                     <span>Import Realisasi</span>
@@ -620,7 +779,7 @@
                 </div>
             </div>
 
-            {{-- Card 4: Transaksi Bulan Berjalan --}}
+            {{-- Card 4: Total Seluruh Transaksi Realisasi --}}
             <div class="col-xl-3 col-md-6">
                 <div class="card border-0 rounded-3 h-100 shadow-sm transition-all position-relative overflow-hidden" 
                      style="background: #FFFFFF; border: 1px solid #F1F5F9 !important;">
@@ -629,17 +788,17 @@
                             <span class="fw-bold text-uppercase" style="font-size: 0.7rem; letter-spacing: 0.05em; color: #15803D;">
                                 <i class="bi bi-calendar-check-fill me-1"></i>Transaksi Realisasi
                             </span>
-                            <span class="badge bg-success-subtle text-success rounded-pill px-2 py-0.5 fs-8 fw-bold">Bulan Berjalan</span>
+                            <span class="badge bg-success-subtle text-success rounded-pill px-2 py-0.5 fs-8 fw-bold">Semua Periode</span>
                         </div>
                         <div class="d-flex align-items-baseline gap-2 mb-2">
                             <h3 class="fw-extrabold mb-0 text-dark" style="font-size: 1.75rem;">
-                                {{ number_format($dmoMonthlyTransactionsCount ?? 0, 0, ',', '.') }}
+                                {{ number_format($dmoTotalTransactionsCount ?? $dmoMonthlyTransactionsCount ?? 0, 0, ',', '.') }}
                             </h3>
                             <span class="text-muted small">entri tercatat</span>
                         </div>
                         <div class="d-flex align-items-center justify-content-between pt-2 border-top border-light-subtle">
                             <small class="text-muted" style="font-size: 0.72rem;">
-                                Total record transaksi di periode aktif saat ini
+                                Total akumulasi transaksi dari seluruh proyek
                             </small>
                             <a href="{{ route('realisasi.index') }}" class="text-decoration-none fw-bold small ms-1 text-success" style="font-size: 0.74rem;">
                                 Buka Tabel &rarr;
@@ -876,8 +1035,26 @@
             </span>
         </div>
     </div>
+    <!-- Quick Search & Page Size Bar for Project Health -->
+    <div class="px-4 py-2 bg-light border-top border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-2" style="max-width: 320px; width: 100%;">
+            <i class="bi bi-search text-muted small"></i>
+            <input type="text" id="healthSearchInput" class="form-control form-control-sm bg-white" placeholder="Cari ID, nama proyek, atau SM...">
+        </div>
+        <div class="d-flex align-items-center gap-2 small text-muted">
+            <span>Tampilkan:</span>
+            <select id="healthPageSize" class="form-select form-select-sm bg-white" style="width: auto;">
+                <option value="10" selected>10 per halaman</option>
+                <option value="25">25 per halaman</option>
+                <option value="50">50 per halaman</option>
+                <option value="all">Tampilkan Semua</option>
+            </select>
+            <span id="healthTotalBadge" class="ms-1">dari <strong>{{ count($projectHealthList) }}</strong> Proyek</span>
+        </div>
+    </div>
+
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0" style="font-size: 0.82rem;">
+        <table class="table table-hover align-middle mb-0" id="projectHealthTable" style="font-size: 0.82rem;">
             <thead class="table-light text-uppercase text-secondary fw-bold" style="font-size: 0.72rem;">
                 <tr>
                     <th class="ps-4 py-3">Project ID &amp; Nama</th>
@@ -891,12 +1068,12 @@
             </thead>
             <tbody>
                 @foreach($projectHealthList as $ph)
-                <tr>
+                <tr class="health-row">
                     <td class="ps-4">
-                        <div class="fw-bold text-dark">{{ $ph['project_name'] }}</div>
-                        <span class="badge bg-light text-secondary border font-monospace" style="font-size:0.7rem;">{{ $ph['project_id'] }}</span>
+                        <div class="fw-bold text-dark search-target-name">{{ $ph['project_name'] }}</div>
+                        <span class="badge bg-light text-secondary border font-monospace search-target-id" style="font-size:0.7rem;">{{ $ph['project_id'] }}</span>
                     </td>
-                    <td>{{ $ph['service_manager'] ?? '—' }}</td>
+                    <td class="search-target-sm">{{ $ph['service_manager'] ?? '—' }}</td>
                     <td class="text-end font-monospace fw-semibold">Rp {{ number_format($ph['pagu'], 0, ',', '.') }}</td>
                     <td class="text-end font-monospace fw-bold text-primary">Rp {{ number_format($ph['realisasi'], 0, ',', '.') }}</td>
                     <td class="text-end font-monospace fw-semibold {{ $ph['sisa'] < 0 ? 'text-danger' : 'text-success' }}">
@@ -932,6 +1109,165 @@
                 @endforeach
             </tbody>
         </table>
+    </div>
+
+    <!-- Pagination Footer for Project Health -->
+    <div class="card-footer bg-white border-top py-2.5 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2" id="healthPaginationFooter">
+        <div class="small text-muted" id="healthPaginationInfo">
+            Menampilkan <strong>1 - 10</strong> dari <strong>{{ count($projectHealthList) }}</strong> data
+        </div>
+        <nav aria-label="Navigasi Proyek Health">
+            <ul class="pagination pagination-sm dashboard-pagination mb-0 gap-1" id="healthPaginationNav"></ul>
+        </nav>
+    </div>
+</div>
+@endif
+
+{{-- POIN 3: MATRIKS STATUS TERMIN & PENAGIHAN PROYEK (MILESTONE STATUS GRID) --}}
+@if(!empty($terminMatrixList) && count($terminMatrixList) > 0)
+<div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden" id="sectionTerminMatrix">
+    <div class="card-header bg-white border-0 py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+            <div class="card-title mb-0 fs-6 fw-bold text-dark d-flex align-items-center gap-2">
+                <i class="bi bi-grid-3x3-gap-fill text-primary"></i>
+                <span>Matriks Status Termin &amp; Penagihan Proyek (Milestone Payment Grid)</span>
+            </div>
+            <div class="small text-muted mt-0.5">
+                Monitoring visual status penagihan per termin milestone: Lunas (Hijau), Proses/Ditagih (Kuning), Belum Ditagih/Overdue (Merah), Belum Jatuh Tempo (Abu-abu).
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2.5 py-1 rounded-pill fw-bold small">
+                <i class="bi bi-check-circle-fill me-1"></i>{{ $matrixSummary['paid'] ?? 0 }} Lunas
+            </span>
+            <span class="badge bg-warning bg-opacity-10 text-warning-emphasis border border-warning border-opacity-25 px-2.5 py-1 rounded-pill fw-bold small">
+                <i class="bi bi-clock-history me-1"></i>{{ $matrixSummary['process'] ?? 0 }} Sedang Ditagih
+            </span>
+            <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2.5 py-1 rounded-pill fw-bold small">
+                <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ $matrixSummary['overdue'] ?? 0 }} Belum Tagih / Overdue
+            </span>
+            <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 px-2.5 py-1 rounded-pill fw-bold small">
+                <i class="bi bi-dash-circle me-1"></i>{{ $matrixSummary['upcoming'] ?? 0 }} Belum Tempo
+            </span>
+        </div>
+    </div>
+
+    <!-- Quick Search & Page Size Bar for Termin Matrix -->
+    <div class="px-4 py-2 bg-light border-top border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-2" style="max-width: 320px; width: 100%;">
+            <i class="bi bi-search text-muted small"></i>
+            <input type="text" id="matrixSearchInput" class="form-control form-control-sm bg-white" placeholder="Cari ID / nama proyek dalam matriks...">
+        </div>
+        <div class="d-flex align-items-center gap-2 small text-muted">
+            <span>Tampilkan:</span>
+            <select id="matrixPageSize" class="form-select form-select-sm bg-white" style="width: auto;">
+                <option value="10" selected>10 per halaman</option>
+                <option value="25">25 per halaman</option>
+                <option value="50">50 per halaman</option>
+                <option value="all">Tampilkan Semua</option>
+            </select>
+            <span id="matrixTotalBadge">dari <strong>{{ count($terminMatrixList) }}</strong> Proyek</span>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="matrixTable" style="font-size: 0.82rem;">
+            <thead class="table-light text-uppercase text-secondary fw-bold" style="font-size: 0.72rem;">
+                <tr>
+                    <th class="ps-4 py-3" style="min-width: 220px;">Project ID &amp; Nama</th>
+                    <th style="min-width: 140px;">Pagu Riil (Rp)</th>
+                    <th class="text-center" style="min-width: 170px;">
+                        Termin 1 (DP 20%)
+                        <div class="fw-normal text-muted" style="font-size:0.65rem; text-transform:none;">Uang Muka / Kick-off</div>
+                    </th>
+                    <th class="text-center" style="min-width: 170px;">
+                        Termin 2 (50%)
+                        <div class="fw-normal text-muted" style="font-size:0.65rem; text-transform:none;">Progres 50%</div>
+                    </th>
+                    <th class="text-center" style="min-width: 170px;">
+                        Termin 3 (75%)
+                        <div class="fw-normal text-muted" style="font-size:0.65rem; text-transform:none;">Progres 75%</div>
+                    </th>
+                    <th class="text-center" style="min-width: 170px;">
+                        Termin 4 (100%)
+                        <div class="fw-normal text-muted" style="font-size:0.65rem; text-transform:none;">Pelunasan / BASTO Sah</div>
+                    </th>
+                    <th class="text-center pe-4" style="width: 100px;">Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($terminMatrixList as $tm)
+                <tr class="matrix-row">
+                    <td class="ps-4">
+                        <div class="fw-bold text-dark search-target-name">{{ $tm['project_name'] }}</div>
+                        <div class="d-flex align-items-center gap-1 mt-0.5">
+                            <span class="badge bg-light text-secondary border font-monospace search-target-id" style="font-size:0.68rem;">{{ $tm['project_id'] }}</span>
+                            <span class="text-muted" style="font-size:0.7rem;">&bull; SM: {{ $tm['service_manager'] ?? '—' }}</span>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="font-monospace fw-bold text-dark">
+                            Rp {{ number_format($tm['pagu'], 0, ',', '.') }}
+                        </div>
+                        <div class="text-muted small" style="font-size: 0.68rem;">
+                            {{ $tm['po_count'] }} PO Rekanan
+                        </div>
+                    </td>
+                    @foreach([1, 2, 3, 4] as $tKe)
+                        @php
+                            $ms = $tm['milestones'][$tKe] ?? null;
+                            $bgMap = [
+                                'paid'     => 'background:#f0fdf4; border:1.5px solid #86efac; color:#15803d;',
+                                'process'  => 'background:#fffbeb; border:1.5px solid #fde047; color:#854d0e;',
+                                'overdue'  => 'background:#fef2f2; border:1.5px solid #fca5a5; color:#b91c1c;',
+                                'upcoming' => 'background:#f8fafc; border:1px dashed #cbd5e1; color:#64748b;',
+                            ];
+                            $style = $bgMap[$ms['status'] ?? 'upcoming'] ?? $bgMap['upcoming'];
+                        @endphp
+                        <td class="p-2">
+                            <div class="rounded-3 p-2 text-center transition-all" style="{{ $style }}">
+                                <div class="d-flex align-items-center justify-content-between mb-1">
+                                    <span class="badge bg-white bg-opacity-75 text-dark border py-0.5 px-1.5 fw-bold" style="font-size: 0.64rem;">
+                                        T-{{ $tKe }}
+                                    </span>
+                                    <span class="fw-bold text-uppercase" style="font-size: 0.65rem;">
+                                        {{ $ms['text'] ?? 'TEMPO' }}
+                                    </span>
+                                </div>
+                                <div class="font-monospace fw-bold" style="font-size: 0.76rem;">
+                                    {{ $ms['amount'] > 0 ? $ms['amount_fmt'] : ($ms['status'] === 'overdue' ? 'Belum Dibuat' : '—') }}
+                                </div>
+                                @if(!empty($ms['inv_number']))
+                                    <div class="text-truncate mt-0.5" style="font-size: 0.66rem; opacity: 0.85;" title="{{ $ms['inv_number'] }}">
+                                        #{{ $ms['inv_number'] }}
+                                    </div>
+                                @elseif($ms['status'] === 'overdue')
+                                    <a href="{{ route('invoice.create', ['project_id' => $tm['project_id']]) }}" class="btn btn-xs btn-outline-danger py-0 px-1.5 mt-1 fw-bold text-decoration-none d-inline-block" style="font-size: 0.64rem;">
+                                        + Buat Faktur
+                                    </a>
+                                @endif
+                            </div>
+                        </td>
+                    @endforeach
+                    <td class="text-center pe-4">
+                        <a href="{{ route('invoice.index', ['project_id' => $tm['project_id']]) }}" class="btn btn-xs btn-outline-primary py-1 px-2 fw-semibold" style="font-size: 0.72rem;" title="Lihat Rekonsiliasi Tagihan">
+                            <i class="bi bi-receipt me-0.5"></i>Invoice
+                        </a>
+                    </td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination Footer for Termin Matrix -->
+    <div class="card-footer bg-white border-top py-2.5 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2" id="matrixPaginationFooter">
+        <div class="small text-muted" id="matrixPaginationInfo">
+            Menampilkan <strong>1 - 10</strong> dari <strong>{{ count($terminMatrixList) }}</strong> data
+        </div>
+        <nav aria-label="Navigasi Matriks Termin">
+            <ul class="pagination pagination-sm dashboard-pagination mb-0 gap-1" id="matrixPaginationNav"></ul>
+        </nav>
     </div>
 </div>
 @endif
@@ -1121,8 +1457,26 @@
 
             {{-- TAB 1: MATRIKS TERPADU (UNIFIED COMPARATIVE MATRIX) --}}
             <div class="tab-pane fade show active" id="tab-matrix-pane" role="tabpanel" tabindex="0">
-                <div class="custom-scroll-container" style="max-height: 540px; overflow-y: auto;">
-                    <table class="table matrix-table mb-0 align-middle">
+                <!-- Search & Page Size for Vendor Matrix -->
+                <div class="px-4 py-2 bg-light border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <div class="d-flex align-items-center gap-2" style="max-width: 320px; width: 100%;">
+                        <i class="bi bi-search text-muted small"></i>
+                        <input type="text" id="vendorSearchInput" class="form-control form-control-sm bg-white" placeholder="Cari nama vendor atau klien...">
+                    </div>
+                    <div class="d-flex align-items-center gap-2 small text-muted">
+                        <span>Tampilkan:</span>
+                        <select id="vendorPageSize" class="form-select form-select-sm bg-white" style="width: auto;">
+                            <option value="10" selected>10 per halaman</option>
+                            <option value="25">25 per halaman</option>
+                            <option value="50">50 per halaman</option>
+                            <option value="all">Tampilkan Semua</option>
+                        </select>
+                        <span id="vendorTotalBadge">dari <strong>{{ $sortedVendorClients->count() }}</strong> Vendor/Klien</span>
+                    </div>
+                </div>
+
+                <div class="custom-scroll-container" style="max-height: 560px; overflow-y: auto;">
+                    <table class="table matrix-table mb-0 align-middle" id="vendorMatrixTable">
                         <thead>
                             <tr>
                                 <th style="width: 24%; min-width: 220px;"># / Vendor &amp; Klien</th>
@@ -1299,6 +1653,16 @@
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+
+                <!-- Pagination Footer for Vendor Matrix -->
+                <div class="bg-white border-top py-2.5 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2" id="vendorPaginationFooter">
+                    <div class="small text-muted" id="vendorPaginationInfo">
+                        Menampilkan <strong>1 - 10</strong> dari <strong>{{ $sortedVendorClients->count() }}</strong> data
+                    </div>
+                    <nav aria-label="Navigasi Vendor Matrix">
+                        <ul class="pagination pagination-sm dashboard-pagination mb-0 gap-1" id="vendorPaginationNav"></ul>
+                    </nav>
                 </div>
             </div>
 
@@ -2034,6 +2398,259 @@ document.querySelectorAll('[data-bs-toggle="collapse"]').forEach(el => {
         const ic = el.querySelector('.collapse-icon');
         if (ic) ic.style.transform = 'rotate(0deg)';
     });
+});
+
+// =========================================================================
+// UNIVERSAL DASHBOARD TABLE PAGINATOR (Next & Previous with Filter & Page Size)
+// =========================================================================
+function initDashboardTablePagination(options) {
+    const {
+        tableId,
+        rowSelector,
+        searchInputId,
+        pageSizeId,
+        paginationNavId,
+        paginationInfoId,
+        totalBadgeId,
+        defaultPageSize = 10,
+        isPairedRow = false,
+        searchExtractor = null
+    } = options;
+
+    const table = document.getElementById(tableId);
+    if (!table) return;
+
+    const searchInput = searchInputId ? document.getElementById(searchInputId) : null;
+    const pageSizeSelect = pageSizeId ? document.getElementById(pageSizeId) : null;
+    const nav = document.getElementById(paginationNavId);
+    const info = document.getElementById(paginationInfoId);
+    const totalBadge = totalBadgeId ? document.getElementById(totalBadgeId) : null;
+
+    let currentPage = 1;
+    let pageSize = defaultPageSize;
+    let searchQuery = '';
+
+    // Get all items/rows
+    function getItems() {
+        if (isPairedRow) {
+            return Array.from(table.querySelectorAll('tbody > tr.matrix-row-parent'));
+        }
+        return Array.from(table.querySelectorAll(`tbody > ${rowSelector}`));
+    }
+
+    const allItems = getItems();
+    const totalRawCount = allItems.length;
+
+    function getFilteredItems() {
+        if (!searchQuery) return allItems;
+        return allItems.filter(item => {
+            if (typeof searchExtractor === 'function') {
+                return searchExtractor(item, searchQuery);
+            }
+            const text = (item.textContent || '').toLowerCase();
+            return text.includes(searchQuery);
+        });
+    }
+
+    function render() {
+        const filtered = getFilteredItems();
+        const totalItems = filtered.length;
+        const totalPages = pageSize === 'all' ? 1 : Math.max(1, Math.ceil(totalItems / pageSize));
+
+        if (currentPage > totalPages) currentPage = totalPages;
+        if (currentPage < 1) currentPage = 1;
+
+        const startIdx = pageSize === 'all' ? 0 : (currentPage - 1) * pageSize;
+        const endIdx = pageSize === 'all' ? totalItems : Math.min(startIdx + pageSize, totalItems);
+
+        // Hide all items first
+        allItems.forEach(item => {
+            item.style.display = 'none';
+            if (isPairedRow) {
+                const child = item.nextElementSibling;
+                if (child && child.classList.contains('collapse-child-row')) {
+                    child.style.display = 'none';
+                }
+            }
+        });
+
+        // Show items in current page range
+        for (let i = startIdx; i < endIdx; i++) {
+            const item = filtered[i];
+            if (item) {
+                item.style.display = '';
+                if (isPairedRow) {
+                    const child = item.nextElementSibling;
+                    if (child && child.classList.contains('collapse-child-row')) {
+                        child.style.display = '';
+                    }
+                }
+            }
+        }
+
+        // Update Info Text
+        if (info) {
+            if (totalItems === 0) {
+                info.innerHTML = '<span class="text-danger fw-semibold"><i class="bi bi-search me-1"></i>Tidak ada data yang cocok dengan pencarian.</span>';
+            } else {
+                info.innerHTML = `Menampilkan <strong>${startIdx + 1} - ${endIdx}</strong> dari <strong>${totalItems}</strong> data${totalItems !== totalRawCount ? ` (difilter dari ${totalRawCount})` : ''}`;
+            }
+        }
+
+        // Update Total Badge if present
+        if (totalBadge) {
+            totalBadge.innerHTML = `dari <strong>${totalItems}</strong> Proyek`;
+        }
+
+        // Render Pagination Buttons (Prev, 1, 2, ..., Next)
+        if (nav) {
+            nav.innerHTML = '';
+            if (totalPages <= 1) return;
+
+            // Previous Button
+            const prevLi = document.createElement('li');
+            prevLi.className = `page-item ${currentPage === 1 ? 'disabled' : ''}`;
+            prevLi.innerHTML = `<button type="button" class="page-link" aria-label="Sebelumnya"><i class="bi bi-chevron-left me-0.5"></i> Prev</button>`;
+            if (currentPage > 1) {
+                prevLi.querySelector('button').addEventListener('click', (e) => {
+                    e.preventDefault();
+                    currentPage--;
+                    render();
+                    scrollToCard();
+                });
+            }
+            nav.appendChild(prevLi);
+
+            // Page Number Buttons
+            const pages = getPageNumbers(currentPage, totalPages);
+            pages.forEach(p => {
+                const li = document.createElement('li');
+                if (p === '...') {
+                    li.className = 'page-item disabled';
+                    li.innerHTML = '<span class="page-link">...</span>';
+                } else {
+                    li.className = `page-item ${p === currentPage ? 'active' : ''}`;
+                    li.innerHTML = `<button type="button" class="page-link">${p}</button>`;
+                    if (p !== currentPage) {
+                        li.querySelector('button').addEventListener('click', (e) => {
+                            e.preventDefault();
+                            currentPage = p;
+                            render();
+                            scrollToCard();
+                        });
+                    }
+                }
+                nav.appendChild(li);
+            });
+
+            // Next Button
+            const nextLi = document.createElement('li');
+            nextLi.className = `page-item ${currentPage === totalPages ? 'disabled' : ''}`;
+            nextLi.innerHTML = `<button type="button" class="page-link" aria-label="Berikutnya">Next <i class="bi bi-chevron-right ms-0.5"></i></button>`;
+            if (currentPage < totalPages) {
+                nextLi.querySelector('button').addEventListener('click', (e) => {
+                    e.preventDefault();
+                    currentPage++;
+                    render();
+                    scrollToCard();
+                });
+            }
+            nav.appendChild(nextLi);
+        }
+    }
+
+    function scrollToCard() {
+        const card = table.closest('.card');
+        if (card) {
+            const rect = card.getBoundingClientRect();
+            if (rect.top < 0) {
+                card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+    }
+
+    function getPageNumbers(current, total) {
+        if (total <= 7) {
+            return Array.from({ length: total }, (_, i) => i + 1);
+        }
+        if (current <= 4) {
+            return [1, 2, 3, 4, 5, '...', total];
+        }
+        if (current >= total - 3) {
+            return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+        }
+        return [1, '...', current - 1, current, current + 1, '...', total];
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            searchQuery = this.value.toLowerCase().trim();
+            currentPage = 1;
+            render();
+        });
+    }
+
+    if (pageSizeSelect) {
+        pageSizeSelect.addEventListener('change', function() {
+            pageSize = this.value === 'all' ? 'all' : parseInt(this.value, 10);
+            currentPage = 1;
+            render();
+        });
+    }
+
+    render();
+}
+
+// 1. Inisialisasi Paginator: Monitoring Kesehatan Anggaran Proyek
+initDashboardTablePagination({
+    tableId: 'projectHealthTable',
+    rowSelector: 'tr.health-row',
+    searchInputId: 'healthSearchInput',
+    pageSizeId: 'healthPageSize',
+    paginationNavId: 'healthPaginationNav',
+    paginationInfoId: 'healthPaginationInfo',
+    totalBadgeId: 'healthTotalBadge',
+    defaultPageSize: 10,
+    searchExtractor: (row, q) => {
+        const name = (row.querySelector('.search-target-name')?.textContent || '').toLowerCase();
+        const id   = (row.querySelector('.search-target-id')?.textContent || '').toLowerCase();
+        const sm   = (row.querySelector('.search-target-sm')?.textContent || '').toLowerCase();
+        return name.includes(q) || id.includes(q) || sm.includes(q);
+    }
+});
+
+// 2. Inisialisasi Paginator: Matriks Status Termin & Penagihan Proyek
+initDashboardTablePagination({
+    tableId: 'matrixTable',
+    rowSelector: 'tr.matrix-row',
+    searchInputId: 'matrixSearchInput',
+    pageSizeId: 'matrixPageSize',
+    paginationNavId: 'matrixPaginationNav',
+    paginationInfoId: 'matrixPaginationInfo',
+    totalBadgeId: 'matrixTotalBadge',
+    defaultPageSize: 10,
+    searchExtractor: (row, q) => {
+        const name = (row.querySelector('.search-target-name')?.textContent || '').toLowerCase();
+        const id   = (row.querySelector('.search-target-id')?.textContent || '').toLowerCase();
+        return name.includes(q) || id.includes(q);
+    }
+});
+
+// 3. Inisialisasi Paginator: Matriks Kontrak & Realisasi per Vendor / Klien
+initDashboardTablePagination({
+    tableId: 'vendorMatrixTable',
+    rowSelector: 'tr.matrix-row-parent',
+    searchInputId: 'vendorSearchInput',
+    pageSizeId: 'vendorPageSize',
+    paginationNavId: 'vendorPaginationNav',
+    paginationInfoId: 'vendorPaginationInfo',
+    totalBadgeId: 'vendorTotalBadge',
+    defaultPageSize: 10,
+    isPairedRow: true,
+    searchExtractor: (row, q) => {
+        const text = (row.textContent || '').toLowerCase();
+        return text.includes(q);
+    }
 });
 </script>
 @endpush

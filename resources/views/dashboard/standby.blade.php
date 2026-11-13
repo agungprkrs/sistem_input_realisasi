@@ -1457,6 +1457,31 @@
         }
     }
 
+    // Custom Plugin: Render Data Labels at the end of each bar for SM Distribution
+    const smBarLabelPlugin = {
+        id: 'smBarLabelPlugin',
+        afterDatasetsDraw(chart) {
+            if (currentChart3Mode !== 'sm') return;
+            const { ctx } = chart;
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || !meta.data) return;
+
+            ctx.save();
+            ctx.font = "bold 9.5px 'JetBrains Mono', 'Plus Jakarta Sans', monospace";
+            ctx.fillStyle = "#7dd3fc";
+            ctx.textBaseline = "middle";
+
+            meta.data.forEach((bar, index) => {
+                const val = chart.data.datasets[0].data[index];
+                if (val !== undefined && val !== null) {
+                    const text = val + ' Proyek';
+                    ctx.fillText(text, bar.x + 7, bar.y);
+                }
+            });
+            ctx.restore();
+        }
+    };
+
     const initC3 = getChart3Data('critical');
     const chartOrang = new Chart(ctxChart3, {
         type: 'bar',
@@ -1464,6 +1489,7 @@
             labels: initC3.labels,
             datasets: initC3.datasets
         },
+        plugins: [smBarLabelPlugin],
         options: {
             indexAxis: 'y',
             responsive: true,
@@ -1531,6 +1557,7 @@
                     },
                     grid: { color: 'rgba(255, 255, 255, 0.02)', drawBorder: false },
                     ticks: {
+                        autoSkip: false,
                         color: '#cbd5e1',
                         font: { size: 9, weight: '600', family: "'Plus Jakarta Sans', sans-serif" },
                         padding: 6,
@@ -1555,6 +1582,20 @@
         chartOrang.data.labels = cfg.labels;
         chartOrang.data.datasets = cfg.datasets;
         chartOrang.options.plugins.legend.display = (mode !== 'sm');
+
+        if (mode === 'sm') {
+            const smVals = cfg.datasets[0].data || [];
+            const maxVal = Math.max(...smVals, 1);
+            chartOrang.options.scales.x.suggestedMax = Math.ceil(maxVal * 1.25);
+            chartOrang.options.scales.y.ticks.autoSkip = false;
+            chartOrang.options.scales.y.ticks.font.size = 8.5;
+            chartOrang.options.layout.padding.right = 45;
+        } else {
+            delete chartOrang.options.scales.x.suggestedMax;
+            chartOrang.options.scales.y.ticks.autoSkip = false;
+            chartOrang.options.scales.y.ticks.font.size = 9;
+            chartOrang.options.layout.padding.right = 14;
+        }
 
         const subEl = document.getElementById('chart3Subtitle');
         if (subEl) {
@@ -1773,10 +1814,16 @@
         document.getElementById('centerPctText').textContent = `${data.summary.serapan_pct}%`;
         document.getElementById('badgeSerapanOverview').textContent = `Serapan: ${data.summary.serapan_pct}%`;
 
-        // 4. Update Chart 3: Early Warning / Proyek Kritis
+        // 4. Update Chart 3: Early Warning / Proyek Kritis / SM Distribution
         const c3Updated = getChart3Data(currentChart3Mode);
         chartOrang.data.labels = c3Updated.labels;
         chartOrang.data.datasets = c3Updated.datasets;
+        if (currentChart3Mode === 'sm') {
+            const smVals = c3Updated.datasets[0]?.data || [];
+            const maxVal = Math.max(...smVals, 1);
+            chartOrang.options.scales.x.suggestedMax = Math.ceil(maxVal * 1.25);
+            chartOrang.options.layout.padding.right = 45;
+        }
         chartOrang.update('none');
         const badgeCrit = document.getElementById('badgeCriticalCount');
         if (badgeCrit && data.charts.chart4_komparasi.critical_projects) {

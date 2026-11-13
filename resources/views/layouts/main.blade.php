@@ -992,7 +992,7 @@
 <body>    <!-- ===== SIDEBAR ===== -->
     <aside class="sidebar" id="mainSidebar">
         <div class="sidebar-brand">
-            <a href="{{ auth()->check() && auth()->user()->hasRole('admin') ? route('admin.dashboard') : (auth()->check() && auth()->user()->hasRole('procurement') ? route('procurement.dashboard') : route('dashboard')) }}" class="brand-logo" style="gap: 12px; align-items: center; text-decoration: none;">
+            <a href="{{ auth()->check() && auth()->user()->hasRole('procurement') ? route('procurement.dashboard') : route('dashboard') }}" class="brand-logo" style="gap: 12px; align-items: center; text-decoration: none;">
                 <div class="d-flex flex-column align-items-center" style="flex-shrink: 0;">
                     <div class="brand-icon-wrapper" style="width: auto; height: 36px; padding: 2px 8px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;">
                         <img src="{{ asset('assets/images/logo-pgncom-white.png') }}" alt="PGNCOM Logo" style="height: 22px; width: auto; object-fit: contain;">
@@ -1016,6 +1016,24 @@
                     $smPendingBasto = auth()->user()->hasRole('osm_service_manager')
                         ? \App\Models\Basto::where('status', 'submitted')->where('sm_user_id', auth()->id())->count()
                         : 0;
+                    $smPendingAddendums = (auth()->user()->hasRole('osm_service_manager') || auth()->user()->hasRole('admin'))
+                        ? \App\Models\KontrakAddendum::where('status', 'submitted')
+                            ->when(auth()->user()->hasRole('osm_service_manager') && !auth()->user()->hasRole('admin'), function($q) {
+                                $u = auth()->user();
+                                $smNames = $u->getSupervisedServiceManagers();
+                                $uName = strtoupper(trim($u->name));
+                                $uUname = strtoupper(trim($u->username));
+                                if (!in_array($uName, $smNames)) $smNames[] = $uName;
+                                if (!in_array($uUname, $smNames)) $smNames[] = $uUname;
+
+                                $q->where(function($sq) use ($u, $smNames) {
+                                    $sq->where('sm_user_id', $u->id)
+                                       ->orWhereHas('kontrak', function($kq) use ($smNames) {
+                                           $kq->whereIn('service_manager', $smNames);
+                                       });
+                                });
+                            })->count()
+                        : 0;
                     $qcPendingBasto = auth()->user()->hasRole('osm_qc')
                         ? \App\Models\Basto::where('status', 'submitted')->count()
                         : 0;
@@ -1027,8 +1045,7 @@
                 @if(auth()->user()->hasRole('admin'))
                     @php
                         $isMonitoringActive = request()->routeIs('basto.*') || request()->routeIs('monitoring.*') || request()->routeIs('invoice.*');
-                        $isDataActive       = request()->routeIs('realisasi.*') || request()->routeIs('admin.master-data.*') || request()->routeIs('prognosa.*');
-                        $isSistemActive     = request()->routeIs('admin.dashboard') || request()->routeIs('admin.users.*') || request()->routeIs('admin.period-locks.*') || request()->routeIs('audit.log');
+                        $isDataActive       = request()->routeIs('realisasi.*') || request()->routeIs('admin.master-data.*') || request()->routeIs('prognosa.*') || request()->routeIs('dmo.import.history');
                     @endphp
 
                     {{-- 1. Dashboard Utama --}}
@@ -1049,22 +1066,22 @@
                     </div>
                     <div class="collapse {{ $isMonitoringActive ? 'show' : '' }} sidebar-accordion-body" id="collapseMonitoring">
                         <a href="{{ route('basto.index') }}"
-                           class="nav-link {{ request()->routeIs('basto.*') ? 'active' : '' }}">
+                            class="nav-link {{ request()->routeIs('basto.*') ? 'active' : '' }}">
                             <i class="bi bi-clipboard2-check"></i>
                             <span>Monitoring BASTO</span>
                         </a>
                         <a href="{{ route('monitoring.cost-kontrak') }}"
-                           class="nav-link {{ request()->routeIs('monitoring.cost-kontrak') ? 'active' : '' }}">
+                            class="nav-link {{ request()->routeIs('monitoring.cost-kontrak') ? 'active' : '' }}">
                             <i class="bi bi-pie-chart-fill"></i>
                             <span>Monitoring Cost Kontrak</span>
                         </a>
                         <a href="{{ route('monitoring.invoice-vendor') }}"
-                           class="nav-link {{ request()->routeIs('monitoring.invoice-vendor') ? 'active' : '' }}">
+                            class="nav-link {{ request()->routeIs('monitoring.invoice-vendor') ? 'active' : '' }}">
                             <i class="bi bi-receipt-cutoff"></i>
                             <span>Monitoring Invoice Vendor</span>
                         </a>
                         <a href="{{ route('invoice.index') }}"
-                           class="nav-link {{ request()->routeIs('invoice.*') ? 'active' : '' }}">
+                            class="nav-link {{ request()->routeIs('invoice.*') ? 'active' : '' }}">
                             <i class="bi bi-file-earmark-text-fill"></i>
                             <span>Kelola &amp; Input Invoice</span>
                         </a>
@@ -1084,6 +1101,21 @@
                             <i class="bi bi-table"></i>
                             <span>Data Realisasi</span>
                         </a>
+                        <a href="{{ route('realisasi.create') }}"
+                           class="nav-link {{ request()->routeIs('realisasi.create') ? 'active' : '' }}">
+                            <i class="bi bi-plus-circle"></i>
+                            <span>Tambah Realisasi</span>
+                        </a>
+                        <a href="{{ route('realisasi.import.form') }}"
+                           class="nav-link {{ request()->routeIs('realisasi.import.*') ? 'active' : '' }}">
+                            <i class="bi bi-file-earmark-arrow-up"></i>
+                            <span>Import Realisasi Excel</span>
+                        </a>
+                        <a href="{{ route('dmo.import.history') }}"
+                           class="nav-link {{ request()->routeIs('dmo.import.history') ? 'active' : '' }}">
+                            <i class="bi bi-clock-history"></i>
+                            <span>Riwayat Import Log</span>
+                        </a>
                         <a href="{{ route('admin.master-data.index') }}"
                            class="nav-link {{ request()->routeIs('admin.master-data.*') ? 'active' : '' }}">
                             <i class="bi bi-database-fill-gear"></i>
@@ -1093,37 +1125,6 @@
                            class="nav-link {{ request()->routeIs('prognosa.*') ? 'active' : '' }}">
                             <i class="bi bi-graph-up-arrow"></i>
                             <span>Prognosa &amp; Budget</span>
-                        </a>
-                    </div>
-
-                    {{-- 4. Accordion: Sistem & Tata Kelola --}}
-                    <div class="sidebar-accordion-header {{ $isSistemActive ? '' : 'collapsed' }}" 
-                         data-bs-toggle="collapse" 
-                         data-bs-target="#collapseSistem" 
-                         aria-expanded="{{ $isSistemActive ? 'true' : 'false' }}">
-                        <span><i class="bi bi-shield-lock me-1.5 text-warning"></i> Tata Kelola &amp; Akun</span>
-                        <i class="bi bi-chevron-down chevron-icon"></i>
-                    </div>
-                    <div class="collapse {{ $isSistemActive ? 'show' : '' }} sidebar-accordion-body" id="collapseSistem">
-                        <a href="{{ route('admin.dashboard') }}"
-                           class="nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
-                            <i class="bi bi-shield-lock-fill"></i>
-                            <span>User Management</span>
-                        </a>
-                        <a href="{{ route('admin.users.index') }}"
-                           class="nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}">
-                            <i class="bi bi-people-fill"></i>
-                            <span>Kelola Akun</span>
-                        </a>
-                        <a href="{{ route('admin.period-locks.index') }}"
-                           class="nav-link {{ request()->routeIs('admin.period-locks.*') ? 'active' : '' }}">
-                            <i class="bi bi-calendar2-check-fill"></i>
-                            <span>Kunci Periode</span>
-                        </a>
-                        <a href="{{ route('audit.log') }}"
-                           class="nav-link {{ request()->routeIs('audit.log') ? 'active' : '' }}">
-                            <i class="bi bi-shield-check"></i>
-                            <span>Audit Log</span>
                         </a>
                     </div>
                 @endif
@@ -1164,12 +1165,19 @@
                         <span>Riwayat Import Log</span>
                     </a>
 
-                    <div class="nav-section-title mt-2">Pengajuan Dokumen</div>
+                    <div class="nav-section-title mt-2">Pengadaan &amp; Dokumen</div>
+                    <a href="{{ route('procurement.orders') }}"
+                       class="nav-link {{ request()->routeIs('procurement.orders*') ? 'active' : '' }}">
+                        <i class="bi bi-file-earmark-ruled-fill"></i>
+                        <span>PO / SPK Pengadaan</span>
+                    </a>
+                    @if(auth()->check() && auth()->user()->hasRole('dmo'))
                     <a href="{{ route('basto.create') }}"
                        class="nav-link {{ request()->routeIs('basto.create') ? 'active' : '' }}">
                         <i class="bi bi-clipboard2-plus"></i>
                         <span>Buat BASTO (Upload PDF)</span>
                     </a>
+                    @endif
                     {{-- Work Order disembunyikan sementara sesuai arahan user --}}
                     @if(config('app.show_work_order', false))
                     <a href="{{ route('work-order.index') }}"
@@ -1195,6 +1203,11 @@
                         <i class="bi bi-receipt-cutoff"></i>
                         <span>Monitoring Invoice Vendor</span>
                     </a>
+                    <a href="{{ route('prognosa.index') }}"
+                       class="nav-link {{ request()->routeIs('prognosa.*') ? 'active' : '' }}">
+                        <i class="bi bi-graph-up-arrow"></i>
+                        <span>Monitoring Prognosa</span>
+                    </a>
                 @endif
 
                 {{-- ====================================================================== --}}
@@ -1214,6 +1227,11 @@
                         @if($smPendingBasto > 0)
                             <span class="badge bg-danger rounded-pill ms-auto" style="font-size:0.65rem;">{{ $smPendingBasto }} Perlu Review</span>
                         @endif
+                    </a>
+                    <a href="{{ route('admin.master-data.index', ['tab' => 'projects']) }}"
+                       class="nav-link {{ request()->routeIs('admin.master-data.*') ? 'active' : '' }}">
+                        <i class="bi bi-file-earmark-diff"></i>
+                        <span>Informasi &amp; Riwayat Addendum</span>
                     </a>
                     <a href="{{ route('realisasi.index') }}"
                        class="nav-link {{ request()->routeIs('realisasi.index') || request()->routeIs('realisasi.show') ? 'active' : '' }}">
@@ -1273,6 +1291,68 @@
                         <span>Work Order Fisik</span>
                     </a>
                     @endif
+
+                    <div class="nav-section-title mt-2">Monitoring &amp; Prognosa</div>
+                    <a href="{{ route('admin.master-data.index', ['tab' => 'projects']) }}"
+                       class="nav-link {{ request()->routeIs('admin.master-data.*') ? 'active' : '' }}">
+                        <i class="bi bi-file-earmark-diff"></i>
+                        <span>Monitoring Proyek &amp; Addendum</span>
+                    </a>
+                    <a href="{{ route('basto.index') }}"
+                       class="nav-link {{ request()->routeIs('basto.index') || request()->routeIs('basto.show') ? 'active' : '' }}">
+                        <i class="bi bi-clipboard2-check"></i>
+                        <span>Monitoring BASTO</span>
+                    </a>
+                    <a href="{{ route('monitoring.cost-kontrak') }}"
+                       class="nav-link {{ request()->routeIs('monitoring.cost-kontrak') ? 'active' : '' }}">
+                        <i class="bi bi-pie-chart-fill"></i>
+                        <span>Monitoring Cost Kontrak</span>
+                    </a>
+                    <a href="{{ route('monitoring.invoice-vendor') }}"
+                       class="nav-link {{ request()->routeIs('monitoring.invoice-vendor') ? 'active' : '' }}">
+                        <i class="bi bi-receipt-cutoff"></i>
+                        <span>Monitoring Invoice Vendor</span>
+                    </a>
+                    <a href="{{ route('prognosa.index') }}"
+                       class="nav-link {{ request()->routeIs('prognosa.*') ? 'active' : '' }}">
+                        <i class="bi bi-graph-up-arrow"></i>
+                        <span>Monitoring Prognosa</span>
+                    </a>
+
+                    @php
+                        $isSistemActiveQC = request()->routeIs('admin.dashboard') || request()->routeIs('admin.users.*') || request()->routeIs('admin.period-locks.*') || request()->routeIs('audit.log');
+                    @endphp
+
+                    {{-- Accordion: Sistem & Tata Kelola (Dipindahkan ke QC) --}}
+                    <div class="sidebar-accordion-header {{ $isSistemActiveQC ? '' : 'collapsed' }} mt-2" 
+                         data-bs-toggle="collapse" 
+                         data-bs-target="#collapseSistemQC" 
+                         aria-expanded="{{ $isSistemActiveQC ? 'true' : 'false' }}">
+                        <span><i class="bi bi-shield-lock me-1.5 text-warning"></i> Tata Kelola &amp; Akun</span>
+                        <i class="bi bi-chevron-down chevron-icon"></i>
+                    </div>
+                    <div class="collapse {{ $isSistemActiveQC ? 'show' : '' }} sidebar-accordion-body" id="collapseSistemQC">
+                        <a href="{{ route('admin.dashboard') }}"
+                           class="nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
+                            <i class="bi bi-shield-lock-fill"></i>
+                            <span>User Management</span>
+                        </a>
+                        <a href="{{ route('admin.users.index') }}"
+                           class="nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}">
+                            <i class="bi bi-people-fill"></i>
+                            <span>Kelola Akun</span>
+                        </a>
+                        <a href="{{ route('admin.period-locks.index') }}"
+                           class="nav-link {{ request()->routeIs('admin.period-locks.*') ? 'active' : '' }}">
+                            <i class="bi bi-calendar2-check-fill"></i>
+                            <span>Kunci Periode</span>
+                        </a>
+                        <a href="{{ route('audit.log') }}"
+                           class="nav-link {{ request()->routeIs('audit.log') ? 'active' : '' }}">
+                            <i class="bi bi-shield-check"></i>
+                            <span>Audit Log</span>
+                        </a>
+                    </div>
                 @endif
 
                 {{-- ====================================================================== --}}
@@ -1324,7 +1404,7 @@
             <div class="page-title">@yield('page-title', 'Dashboard')</div>
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-0">
-                    <li class="breadcrumb-item"><a href="{{ auth()->check() && auth()->user()->hasRole('admin') ? route('admin.dashboard') : (auth()->check() && auth()->user()->hasRole('procurement') ? route('procurement.dashboard') : route('dashboard')) }}" class="text-decoration-none">Home</a></li>
+                    <li class="breadcrumb-item"><a href="{{ auth()->check() && auth()->user()->hasRole('procurement') ? route('procurement.dashboard') : route('dashboard') }}" class="text-decoration-none">Home</a></li>
                     @yield('breadcrumb')
                 </ol>
             </nav>
@@ -1474,7 +1554,12 @@
                             <div class="text-muted text-truncate" style="font-size: 0.75rem;">{{ $user->email ?? '-' }}</div>
                             <span class="badge {{ $roleColor }} rounded-pill mt-1" style="font-size: 0.62rem;">{{ $roleText }}</span>
                         </li>
-                        @if($user->hasRole('admin'))
+                        @if($user->hasRole('osm_qc'))
+                            <li>
+                                <a class="dropdown-item py-2 px-3 d-flex align-items-center gap-2 fs-8" href="{{ route('dashboard') }}">
+                                    <i class="bi bi-speedometer2 text-primary"></i> Dashboard QC
+                                </a>
+                            </li>
                             <li>
                                 <a class="dropdown-item py-2 px-3 d-flex align-items-center gap-2 fs-8" href="{{ route('admin.dashboard') }}">
                                     <i class="bi bi-shield-lock text-primary"></i> User Management
@@ -1485,10 +1570,16 @@
                                     <i class="bi bi-people text-secondary"></i> Kelola Akun
                                 </a>
                             </li>
+                        @elseif($user->hasRole('procurement'))
+                            <li>
+                                <a class="dropdown-item py-2 px-3 d-flex align-items-center gap-2 fs-8" href="{{ route('procurement.dashboard') }}">
+                                    <i class="bi bi-speedometer2 text-primary"></i> Dashboard Pengadaan
+                                </a>
+                            </li>
                         @else
                             <li>
                                 <a class="dropdown-item py-2 px-3 d-flex align-items-center gap-2 fs-8" href="{{ route('dashboard') }}">
-                                    <i class="bi bi-speedometer2 text-primary"></i> Dashboard
+                                    <i class="bi bi-speedometer2 text-primary"></i> Dashboard Realisasi
                                 </a>
                             </li>
                         @endif

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Prognosa;
 use App\Models\Realisasi;
 use App\Models\Kontrak;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -21,75 +22,156 @@ class PrognosaController extends Controller
     // =========================================================================
     public function index(Request $request)
     {
-        $tahun      = $request->get('tahun', 2026);
-        $project_id = $request->get('project_id');
+        $tahun           = (int) $request->get('tahun', date('Y'));
+        $project_id      = $request->get('project_id');
+        $service_manager = $request->get('service_manager');
 
         $periodeOrder = ['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI',
                          'JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER'];
 
         $isSM = auth()->check() && auth()->user()->hasRole('osm_service_manager');
-        $smProjects = [];
+        $smProjects = null;
         if ($isSM) {
             $smNames = auth()->user()->getSupervisedServiceManagers();
-            $smProjects = \App\Models\Kontrak::whereIn('service_manager', $smNames)->pluck('project_id')->toArray();
+            $smProjects = Kontrak::whereIn('service_manager', $smNames)->pluck('project_id')->toArray();
+        } elseif (!empty($service_manager)) {
+            $smProjects = Kontrak::where('service_manager', $service_manager)->pluck('project_id')->toArray();
         }
 
+        // List Service Manager untuk dropdown filter
+        $smDropdownList = User::where('role', 'osm_service_manager')->orderBy('name')->pluck('name')->toArray();
+        $extraSMs = Kontrak::whereNotNull('service_manager')->where('service_manager', '!=', '')->distinct()->pluck('service_manager')->toArray();
+        $smList = array_values(array_unique(array_filter(array_merge($smDropdownList, $extraSMs))));
+        sort($smList);
+
         // ---- Realisasi per project ----
-        $realisasiQuery = Realisasi::select('project_id', 'project_name')
+        $realisasiQuery = Realisasi::select('project_id')
+            ->selectRaw('MAX(project_name) as project_name')
             ->selectRaw('SUM(realisasi_biaya_final) as total_realisasi')
             ->selectRaw('COUNT(*) as cnt')
             ->where('tahun', $tahun)
-            ->groupBy('project_id', 'project_name');
+            ->groupBy('project_id');
 
         if ($project_id) {
             $realisasiQuery->where('project_id', $project_id);
         }
 
-        if ($isSM) {
+        if ($smProjects !== null) {
             $realisasiQuery->whereIn('project_id', $smProjects);
         }
 
         $realisasiByProject = $realisasiQuery->orderByDesc('total_realisasi')->get();
+        $realisasiMap = $realisasiByProject->keyBy('project_id');
 
         // ---- Prognosa per project ----
-        $prognosaQuery = Prognosa::select('project_id', 'project_name')
+        $prognosaQuery = Prognosa::select('project_id')
+            ->selectRaw('MAX(project_name) as project_name')
             ->selectRaw('SUM(prognosa_biaya) as total_prognosa')
             ->where(function ($q) use ($tahun) {
                 $q->where('tahun_original', $tahun)
                   ->orWhere('tahun_normalized', $tahun);
             })
-            ->groupBy('project_id', 'project_name');
+            ->groupBy('project_id');
 
         if ($project_id) {
             $prognosaQuery->where('project_id', $project_id);
         }
 
-        if ($isSM) {
+        if ($smProjects !== null) {
             $prognosaQuery->whereIn('project_id', $smProjects);
         }
 
         $prognosaByProject = $prognosaQuery->get()->keyBy('project_id');
 
         // ---- Kontrak (budget = project_value) ----
-        $kontrakBudgetsQuery = Kontrak::where('tahun', $tahun);
+        $kontrakBudgetsQuery = Kontrak::query();
         if ($project_id) {
             $kontrakBudgetsQuery->where('project_id', $project_id);
         }
         if ($isSM) {
             $kontrakBudgetsQuery->whereIn('service_manager', $smNames);
+        } elseif (!empty($service_manager)) {
+            $kontrakBudgetsQuery->where('service_manager', $service_manager);
         }
-        $kontrakBudgets = $kontrakBudgetsQuery->get(['project_id', 'project_name', 'project_value', 'actual_cost_konfirmasi'])
-            ->keyBy('project_id');
+        $kontrakRows = $kontrakBudgetsQuery->get(['project_id', 'project_name', 'project_value', 'original_project_value', 'service_manager', 'actual_cost_konfirmasi', 'amandemen']);
+        $kontrakBudgets = [];
+        foreach ($kontrakRows as $k) {
+            $pid = $k->project_id;
+            if (!isset($kontrakBudgets[$pid])) {
+                $kontrakBudgets[$pid] = (object) [
+                    'project_id'              => $pid,
+                    'project_name'            => $k->project_name,
+                    'project_value'           => (float) $k->project_value,
+                    'service_manager'         => $k->service_manager,
+                    'actual_cost_konfirmasi'  => $k->actual_cost_konfirmasi,
+                ];
+            } else {
+                $kontrakBudgets[$pid]->project_value += (float) $k->project_value;
+                if (empty($kontrakBudgets[$pid]->service_manager) && !empty($k->service_manager)) {
+                    $kontrakBudgets[$pid]->service_manager = $k->service_manager;
+                }
+            }
+        }
+
+        // Gabungkan seluruh Project ID dalam cakupan
+        $allProjectIds = array_unique(array_merge(
+            $realisasiByProject->pluck('project_id')->toArray(),
+            $prognosaByProject->keys()->toArray(),
+            array_keys($kontrakBudgets)
+        ));
+        sort($allProjectIds);
+
+        // Riwayat addendum approved untuk seluruh proyek terpantau
+        $addendumsMap = \App\Models\KontrakAddendum::whereIn('project_id', $allProjectIds)
+            ->where('status', 'approved')
+            ->orderBy('created_at', 'asc')
+            ->get()
+            ->groupBy('project_id');
 
         // ---- Build comparison table ----
         $comparisonData = [];
         $alertProjects  = [];
 
-        foreach ($realisasiByProject as $r) {
-            $pid      = $r->project_id;
-            $budget   = (float) ($kontrakBudgets[$pid]->project_value ?? 0);
-            $realisasi = (float) $r->total_realisasi;
-            $prognosa  = (float) ($prognosaByProject[$pid]->total_prognosa ?? 0);
+        foreach ($allProjectIds as $pid) {
+            $budget = (float) ($kontrakBudgets[$pid]->project_value ?? 0);
+            $realisasi = (float) ($realisasiMap[$pid]->total_realisasi ?? 0);
+            $prognosa = (float) ($prognosaByProject[$pid]->total_prognosa ?? 0);
+            $pName = $kontrakBudgets[$pid]->project_name ?? ($realisasiMap[$pid]->project_name ?? ($prognosaByProject[$pid]->project_name ?? $pid));
+            $sm = $kontrakBudgets[$pid]->service_manager ?? '—';
+
+            // Rincian Addendum Proyek
+            $pAddendums = $addendumsMap[$pid] ?? collect();
+            $addendumCount = $pAddendums->count();
+            $latestAddendum = $pAddendums->last();
+            $totalPerubahanPagu = (float) $pAddendums->sum('nominal_perubahan');
+            $paguAwal = $addendumCount > 0 ? (float) $pAddendums->first()->pagu_sebelumnya : $budget;
+
+            // Dukungan Catatan Amandemen Riil / Historis
+            $kRow = $kontrakRows->where('project_id', $pid)->first();
+            if ($addendumCount === 0 && !empty(trim((string)($kRow?->amandemen ?? '')))) {
+                $trimmedAmd = trim((string)$kRow->amandemen);
+                $cnt = 1;
+                if (preg_match_all('/(addendum|amandemen|amd)\s*(iii|ii|i|[0-9]+)/i', $trimmedAmd, $matches)) {
+                    $lastMatch = strtoupper(end($matches[2]));
+                    if ($lastMatch === 'III' || $lastMatch === '3') $cnt = 3;
+                    elseif ($lastMatch === 'II' || $lastMatch === '2') $cnt = 2;
+                    elseif ($lastMatch === 'IV' || $lastMatch === '4') $cnt = 4;
+                    elseif (is_numeric($lastMatch)) $cnt = (int)$lastMatch;
+                    else $cnt = 1;
+                } elseif (preg_match_all('/-\s*a([1-9])/i', $trimmedAmd, $m2)) {
+                    $cnt = (int) end($m2[1]);
+                }
+                $addendumCount = max(1, $cnt);
+                $paguAwal = $kRow->original_project_value > 0 ? (float)$kRow->original_project_value : $budget;
+                $totalPerubahanPagu = (float)($budget - $paguAwal);
+                $latestAddendum = (object)[
+                    'addendum_number'   => $trimmedAmd,
+                    'effective_date'    => null,
+                    'created_at'        => null,
+                    'keterangan_alasan' => $trimmedAmd,
+                    'id'                => null,
+                ];
+            }
 
             // Serapan % (vs budget)
             $serapan = $budget > 0 ? ($realisasi / $budget) * 100 : 0;
@@ -97,36 +179,46 @@ class PrognosaController extends Controller
             $sisaBudget = $budget - $realisasi;
 
             $comparisonData[] = [
-                'project_id'    => $pid,
-                'project_name'  => $r->project_name,
-                'budget'        => $budget,
-                'prognosa'      => $prognosa,
-                'realisasi'     => $realisasi,
-                'sisa_budget'   => $sisaBudget,
-                'serapan_pct'   => round($serapan, 1),
-                'variance_rp'   => $realisasi - $prognosa,
-                'variance_pct'  => $prognosa > 0 ? round((($realisasi - $prognosa) / $prognosa) * 100, 1) : 0,
-                'variance_status'=> $realisasi > $prognosa ? 'over' : ($realisasi < $prognosa ? 'under' : 'exact'),
-                'is_over_budget'=> $realisasi > $budget && $budget > 0,
-                'is_near_budget'=> $serapan >= 85 && $serapan < 100,
+                'project_id'           => $pid,
+                'project_name'         => $pName,
+                'service_manager'      => $sm,
+                'budget'               => $budget,
+                'prognosa'             => $prognosa,
+                'realisasi'            => $realisasi,
+                'sisa_budget'          => $sisaBudget,
+                'serapan_pct'          => round($serapan, 1),
+                'variance_rp'          => $realisasi - $prognosa,
+                'variance_pct'         => $prognosa > 0 ? round((($realisasi - $prognosa) / $prognosa) * 100, 1) : 0,
+                'variance_status'      => $realisasi > $prognosa ? 'over' : ($realisasi < $prognosa ? 'under' : 'exact'),
+                'is_over_budget'       => $realisasi > $budget && $budget > 0,
+                'is_near_budget'       => $serapan >= 85 && $serapan < 100,
+                'addendum_count'       => $addendumCount,
+                'pagu_awal'            => $paguAwal,
+                'total_perubahan_pagu' => $totalPerubahanPagu,
+                'latest_addendum'      => $latestAddendum ? [
+                    'number'  => $latestAddendum->addendum_number,
+                    'date'    => !empty($latestAddendum->effective_date) ? date('d/m/Y', strtotime($latestAddendum->effective_date)) : (!empty($latestAddendum->created_at) ? date('d/m/Y', strtotime($latestAddendum->created_at)) : '-'),
+                    'alasan'  => $latestAddendum->keterangan_alasan,
+                    'file_id' => $latestAddendum->id,
+                ] : null,
             ];
 
             if ($realisasi > $budget && $budget > 0) {
-                $alertProjects[] = $r->project_name . " (over budget " . number_format($realisasi - $budget, 0, ',', '.') . ")";
+                $alertProjects[] = $pName . " (over budget " . number_format($realisasi - $budget, 0, ',', '.') . ")";
             } elseif ($serapan >= 85 && $budget > 0) {
-                $alertProjects[] = $r->project_name . " (serapan {$serapan}%)";
+                $alertProjects[] = $pName . " (serapan {$serapan}%)";
             }
         }
 
         // Sort by serapan descending
         usort($comparisonData, fn($a, $b) => $b['serapan_pct'] <=> $a['serapan_pct']);
 
-        // ---- Realisasi per periode (monthly trend) ----
+        // ---- Realisasi per periode (monthly trend - single year) ----
         $trendQuery = Realisasi::select('periode')
             ->selectRaw('SUM(realisasi_biaya_final) as total')
             ->where('tahun', $tahun)
             ->when($project_id, fn($q) => $q->where('project_id', $project_id))
-            ->when($isSM, fn($q) => $q->whereIn('project_id', $smProjects))
+            ->when($smProjects !== null, fn($q) => $q->whereIn('project_id', $smProjects))
             ->groupBy('periode')
             ->get()
             ->keyBy('periode');
@@ -137,7 +229,7 @@ class PrognosaController extends Controller
                 $q->where('tahun_original', $tahun)->orWhere('tahun_normalized', $tahun);
             })
             ->when($project_id, fn($q) => $q->where('project_id', $project_id))
-            ->when($isSM, fn($q) => $q->whereIn('project_id', $smProjects))
+            ->when($smProjects !== null, fn($q) => $q->whereIn('project_id', $smProjects))
             ->groupBy('periode')
             ->get()
             ->keyBy('periode');
@@ -159,19 +251,116 @@ class PrognosaController extends Controller
         $totalVarianceRp = $totalRealisasi - $totalPrognosa;
         $totalVariancePct = $totalPrognosa > 0 ? round(($totalVarianceRp / $totalPrognosa) * 100, 1) : 0;
 
-        // Dropdown
-        $tahunList  = Realisasi::distinct()->orderBy('tahun', 'desc')->pluck('tahun');
-        if ($isSM) {
-            $projectIds = Realisasi::whereIn('project_id', $smProjects)->distinct()->orderBy('project_id')->pluck('project_id');
+        // ---- Multi-Year Timeline: Deteksi seluruh tahun kontrak, realisasi, dan prognosa ----
+        $currentCalYear = (int) date('Y');
+        $contractYears = [];
+        $kontrakDates = Kontrak::select('start_date', 'end_date')->get();
+        foreach ($kontrakDates as $kd) {
+            if ($kd->start_date) {
+                $y = (int) date('Y', strtotime($kd->start_date));
+                if ($y > 2000 && $y < 2100) $contractYears[] = $y;
+            }
+            if ($kd->end_date) {
+                $y = (int) date('Y', strtotime($kd->end_date));
+                if ($y > 2000 && $y < 2100) $contractYears[] = $y;
+            }
+        }
+
+        $allDetectedYears = array_unique(array_filter(array_merge(
+            Realisasi::whereNotNull('tahun')->distinct()->pluck('tahun')->map(fn($y) => (int)$y)->toArray(),
+            Prognosa::whereNotNull('tahun_normalized')->distinct()->pluck('tahun_normalized')->map(fn($y) => (int)$y)->toArray(),
+            Prognosa::whereNotNull('tahun_original')->distinct()->pluck('tahun_original')->map(fn($y) => (int)$y)->toArray(),
+            Kontrak::whereNotNull('tahun')->distinct()->pluck('tahun')->map(fn($y) => (int)$y)->toArray(),
+            Kontrak::whereNotNull('tahun_selesai')->distinct()->pluck('tahun_selesai')->map(fn($y) => (int)$y)->toArray(),
+            $contractYears,
+            [$currentCalYear, $currentCalYear + 1, $tahun - 1, $tahun, $tahun + 1, 2027, 2028]
+        )));
+        
+        $minTimelineYear = min(min($allDetectedYears), 2025);
+        $maxTimelineYear = max(max($allDetectedYears), 2028);
+        $timelineYears = range($minTimelineYear, $maxTimelineYear);
+
+        // Dropdown Project & Tahun dinamis
+        rsort($allDetectedYears);
+        $tahunList = array_values($allDetectedYears);
+
+        // ---- Query Realisasi & Prognosa Multi-Tahun untuk Timeline Kontinu (Ga Putus) ----
+        $multiYearRealisasi = Realisasi::select('tahun', 'periode')
+            ->selectRaw('SUM(realisasi_biaya_final) as total')
+            ->whereIn('tahun', $timelineYears)
+            ->when($project_id, fn($q) => $q->where('project_id', $project_id))
+            ->when($smProjects !== null, fn($q) => $q->whereIn('project_id', $smProjects))
+            ->groupBy('tahun', 'periode')
+            ->get();
+
+        $realisasiMultiMap = [];
+        foreach ($multiYearRealisasi as $row) {
+            $pKey = strtoupper(trim((string)$row->periode));
+            $realisasiMultiMap[(int)$row->tahun . '_' . $pKey] = (float)$row->total;
+        }
+
+        $multiYearPrognosa = Prognosa::select(
+                DB::raw('COALESCE(NULLIF(tahun_normalized, 0), tahun_original) as tahun_eff'),
+                'periode'
+            )
+            ->selectRaw('SUM(prognosa_biaya) as total')
+            ->where(function ($q) use ($timelineYears) {
+                $q->whereIn('tahun_original', $timelineYears)
+                  ->orWhereIn('tahun_normalized', $timelineYears);
+            })
+            ->when($project_id, fn($q) => $q->where('project_id', $project_id))
+            ->when($smProjects !== null, fn($q) => $q->whereIn('project_id', $smProjects))
+            ->groupBy('tahun_eff', 'periode')
+            ->get();
+
+        $prognosaMultiMap = [];
+        foreach ($multiYearPrognosa as $row) {
+            $pKey = strtoupper(trim((string)$row->periode));
+            $effYear = (int)$row->tahun_eff;
+            $prognosaMultiMap[$effYear . '_' . $pKey] = (float)$row->total;
+        }
+
+        $timelineTrend = [];
+        $seqIdx = 0;
+        foreach ($timelineYears as $ty) {
+            $yearShort = substr((string)$ty, -2);
+            foreach ($periodeOrder as $p) {
+                $key = $ty . '_' . $p;
+                $monthShort = substr($p, 0, 3);
+                $rVal = $realisasiMultiMap[$key] ?? 0;
+                $pVal = $prognosaMultiMap[$key] ?? 0;
+
+                $timelineTrend[] = [
+                    'index'          => $seqIdx,
+                    'year'           => (int)$ty,
+                    'periode'        => $p,
+                    'short_label'    => $monthShort . ' ' . $yearShort,
+                    'full_label'     => ucfirst(strtolower($p)) . ' ' . $ty,
+                    'realisasi'      => (float)$rVal,
+                    'prognosa'       => (float)$pVal,
+                    'is_active_year' => ($ty === $tahun),
+                ];
+                $seqIdx++;
+            }
+        }
+
+        if ($smProjects !== null) {
+            $projectIds = Kontrak::whereIn('project_id', $smProjects)->orderBy('project_id')->pluck('project_id');
+            if ($projectIds->isEmpty()) {
+                $projectIds = Realisasi::whereIn('project_id', $smProjects)->distinct()->orderBy('project_id')->pluck('project_id');
+            }
         } else {
-            $projectIds = Realisasi::distinct()->orderBy('project_id')->pluck('project_id');
+            $projectIds = Kontrak::distinct()->orderBy('project_id')->pluck('project_id');
+            if ($projectIds->isEmpty()) {
+                $projectIds = Realisasi::distinct()->orderBy('project_id')->pluck('project_id');
+            }
         }
 
         return view('prognosa.index', compact(
-            'comparisonData', 'monthlyTrend', 'alertProjects',
+            'comparisonData', 'monthlyTrend', 'timelineTrend', 'timelineYears', 'alertProjects',
             'totalRealisasi', 'totalPrognosa', 'totalBudget', 'overBudgetCnt',
             'totalVarianceRp', 'totalVariancePct',
-            'tahun', 'project_id', 'tahunList', 'projectIds'
+            'tahun', 'project_id', 'service_manager', 'tahunList', 'projectIds', 'smList', 'isSM'
         ));
     }
 
@@ -180,7 +369,7 @@ class PrognosaController extends Controller
     // =========================================================================
     public function show(Request $request, string $projectId)
     {
-        $tahun = $request->get('tahun', 2026);
+        $tahun = (int) $request->get('tahun', date('Y'));
 
         $isSM = auth()->check() && auth()->user()->hasRole('osm_service_manager');
 
@@ -198,12 +387,14 @@ class PrognosaController extends Controller
         // Kontrak info
         $kontrak = Kontrak::where('project_id', $projectId)->first();
 
-        // Realisasi breakdown per item & periode
-        $realisasiItems = Realisasi::select('item_biaya', 'periode')
-            ->selectRaw('SUM(realisasi_biaya_final) as total')
+        // Realisasi breakdown per item, vendor & periode
+        $realisasiItems = Realisasi::select('item_biaya', 'vendor', 'periode', 'pic', 'status')
+            ->selectRaw('SUM(realisasi_biaya_final) as total, COUNT(*) as tx_count')
             ->where('project_id', $projectId)
             ->where('tahun', $tahun)
-            ->groupBy('item_biaya', 'periode')
+            ->groupBy('item_biaya', 'vendor', 'periode', 'pic', 'status')
+            ->orderByRaw("FIELD(periode, 'JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER') DESC")
+            ->orderBy('total', 'desc')
             ->get();
 
         // Prognosa breakdown per activity & periode
@@ -249,11 +440,156 @@ class PrognosaController extends Controller
             ->where('prognosa_tahun', $tahun)
             ->get();
 
+        $allProjectPOs = \App\Models\PurchaseOrder::with('createdBy')
+            ->where('project_id', $projectId)
+            ->orderBy('order_date', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        $allProjectBastos = \App\Models\Basto::where('project_id', $projectId)
+            ->orderBy('submitted_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        $allProjectRealisasi = Realisasi::where('project_id', $projectId)
+            ->where('tahun', $tahun)
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        // Rekapitulasi belanja riil per rekanan vendor
+        $vendorBreakdown = $allProjectRealisasi->groupBy(fn($r) => $r->vendor ?: 'Non-Vendor / Internal')
+            ->map(function ($items, $v) {
+                return (object) [
+                    'vendor' => $v,
+                    'count'  => $items->count(),
+                    'total'  => (float) $items->sum('realisasi_biaya_final'),
+                ];
+            })
+            ->sortByDesc('total')
+            ->values();
+
+        $currentCalYear = (int) date('Y');
+        $existingYears = array_unique(array_filter(array_merge(
+            Realisasi::whereNotNull('tahun')->distinct()->pluck('tahun')->map(fn($y) => (int)$y)->toArray(),
+            Prognosa::whereNotNull('tahun_normalized')->distinct()->pluck('tahun_normalized')->map(fn($y) => (int)$y)->toArray(),
+            Kontrak::whereNotNull('tahun')->distinct()->pluck('tahun')->map(fn($y) => (int)$y)->toArray(),
+            Kontrak::whereNotNull('tahun_selesai')->distinct()->pluck('tahun_selesai')->map(fn($y) => (int)$y)->toArray(),
+            [$currentCalYear, $currentCalYear + 1]
+        )));
+        rsort($existingYears);
+        $tahunList = array_values($existingYears);
+
+        // Riwayat addendum untuk proyek ini
+        $projectAddendums = \App\Models\KontrakAddendum::where('project_id', $projectId)
+            ->where('status', 'approved')
+            ->orderBy('created_at', 'asc')
+            ->get();
+        $addendumCount = $projectAddendums->count();
+        $latestAddendum = $projectAddendums->last();
+        $totalPerubahanPagu = (float) $projectAddendums->sum('nominal_perubahan');
+        $paguAwal = $addendumCount > 0 ? (float) $projectAddendums->first()->pagu_sebelumnya : $budget;
+
+        // Dukungan Catatan Amandemen Riil / Historis
+        if ($addendumCount === 0 && !empty(trim((string)($kontrak?->amandemen ?? '')))) {
+            $trimmedAmd = trim((string)$kontrak->amandemen);
+            $cnt = 1;
+            if (preg_match_all('/(addendum|amandemen|amd)\s*(iii|ii|i|[0-9]+)/i', $trimmedAmd, $matches)) {
+                $lastMatch = strtoupper(end($matches[2]));
+                if ($lastMatch === 'III' || $lastMatch === '3') $cnt = 3;
+                elseif ($lastMatch === 'II' || $lastMatch === '2') $cnt = 2;
+                elseif ($lastMatch === 'IV' || $lastMatch === '4') $cnt = 4;
+                elseif (is_numeric($lastMatch)) $cnt = (int)$lastMatch;
+                else $cnt = 1;
+            } elseif (preg_match_all('/-\s*a([1-9])/i', $trimmedAmd, $m2)) {
+                $cnt = (int) end($m2[1]);
+            }
+            $addendumCount = max(1, $cnt);
+            $paguAwal = $kontrak->original_project_value > 0 ? (float)$kontrak->original_project_value : $budget;
+            $totalPerubahanPagu = (float)($budget - $paguAwal);
+            $latestAddendum = (object)[
+                'addendum_number'   => $trimmedAmd,
+                'effective_date'    => null,
+                'keterangan_alasan' => $trimmedAmd,
+                'id'                => null,
+            ];
+        }
+
+        // Pemicu Pengingat Re-budgeting SM (Saran 4)
+        $unallocatedPrognosa = max(0, $budget - $totalPrognosa);
+        $needsPrognosaAdjustment = ($addendumCount > 0) && ($totalPerubahanPagu > 0) && ($unallocatedPrognosa > 0);
+
         return view('prognosa.show', compact(
-            'kontrak', 'projectId', 'tahun',
+            'kontrak', 'projectId', 'tahun', 'tahunList',
             'monthlyComparison', 'realisasiItems', 'prognosaItems', 'prognosaRecords', 'availablePOs',
-            'totalRealisasi', 'totalPrognosa', 'budget', 'serapanPct'
+            'allProjectPOs', 'allProjectBastos', 'allProjectRealisasi', 'vendorBreakdown',
+            'totalRealisasi', 'totalPrognosa', 'budget', 'serapanPct',
+            'projectAddendums', 'addendumCount', 'latestAddendum', 'totalPerubahanPagu', 'paguAwal',
+            'unallocatedPrognosa', 'needsPrognosaAdjustment'
         ));
+    }
+
+    /**
+     * AJAX Quick Detail Modal for Service Manager & QC.
+     */
+    public function quickDetail(Request $request, string $projectId)
+    {
+        $tahun = (int) $request->get('tahun', date('Y'));
+
+        $isSM = auth()->check() && auth()->user()->hasRole('osm_service_manager');
+        if ($isSM) {
+            $smNames = auth()->user()->getSupervisedServiceManagers();
+            $hasAccess = Kontrak::where('project_id', $projectId)->whereIn('service_manager', $smNames)->exists();
+            if (!$hasAccess) {
+                abort(403, 'Akses ditolak: Proyek ini berada di luar penugasan Service Manager Anda.');
+            }
+        }
+
+        $kontrak = Kontrak::where('project_id', $projectId)->first();
+
+        // 1. Rekanan Vendor & Purchase Orders (Semua pengadaan terkait project)
+        $orders = \App\Models\PurchaseOrder::with('createdBy')
+            ->where('project_id', $projectId)
+            ->orderBy('order_date', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        // 2. Transaksi Realisasi Riil
+        $realisasi = Realisasi::where('project_id', $projectId)
+            ->where(function ($q) use ($tahun) {
+                if ($tahun) {
+                    $q->where('tahun', $tahun);
+                }
+            })
+            ->orderBy('created_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        // 3. Dokumen BASTO & QC
+        $bastos = \App\Models\Basto::where('project_id', $projectId)
+            ->orderBy('submitted_at', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        // 4. Estimasi Prognosa
+        $prognosas = Prognosa::with('purchaseOrder')
+            ->where('project_id', $projectId)
+            ->where(function ($q) use ($tahun) {
+                $q->where('tahun_original', $tahun)->orWhere('tahun_normalized', $tahun);
+            })
+            ->orderByRaw("FIELD(periode, 'JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER') ASC")
+            ->get();
+
+        // Kalkulasi Keuangan
+        $budget = (float) ($kontrak->project_value ?? 0);
+        $totalRealisasi = (float) $realisasi->sum('realisasi_biaya_final');
+        $sisaBudget = $budget - $totalRealisasi;
+        $serapanPct = $budget > 0 ? round(($totalRealisasi / $budget) * 100, 1) : 0;
+
+        return view('prognosa.partials.quick_detail_modal', compact(
+            'kontrak', 'projectId', 'tahun', 'orders', 'realisasi', 'bastos', 'prognosas',
+            'budget', 'totalRealisasi', 'sisaBudget', 'serapanPct'
+        ))->render();
     }
 
     /**

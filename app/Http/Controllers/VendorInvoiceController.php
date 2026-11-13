@@ -14,7 +14,8 @@ class VendorInvoiceController extends Controller
     public function __construct()
     {
         $this->middleware('auth');
-        $this->middleware('role:admin,dmo,procurement');
+        $this->middleware('role:admin,dmo,procurement,osm_service_manager,osm_qc')->only('index');
+        $this->middleware('role:admin,dmo,procurement')->only('quickUpdateStatus');
     }
 
     /**

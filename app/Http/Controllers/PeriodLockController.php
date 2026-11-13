@@ -10,7 +10,32 @@ class PeriodLockController extends Controller
 {
     public function __construct()
     {
-        $this->middleware(['auth', 'role:admin']);
+        $this->middleware('auth');
+        $this->middleware('role:admin,osm_qc')->only(['index', 'toggle']);
+    }
+
+    /**
+     * Endpoint API pengecekan status kunci periode untuk form input frontend.
+     */
+    public function check(Request $request)
+    {
+        $tahun = (int) $request->input('tahun', date('Y'));
+        $periode = trim((string) $request->input('periode', ''));
+
+        if (empty($periode)) {
+            return response()->json(['is_locked' => false]);
+        }
+
+        $isLocked = PeriodLock::isPeriodLocked($tahun, $periode);
+
+        return response()->json([
+            'tahun'     => $tahun,
+            'periode'   => $periode,
+            'is_locked' => $isLocked,
+            'message'   => $isLocked 
+                ? "Periode {$periode} {$tahun} sedang DIKUNCI (Audit Trail Aktif). Input dan modifikasi dinonaktifkan."
+                : "Periode {$periode} {$tahun} aktif (Terbuka untuk input)."
+        ]);
     }
 
     public function index(Request $request)

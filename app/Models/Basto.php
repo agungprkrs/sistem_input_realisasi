@@ -26,6 +26,7 @@ class Basto extends Model
         'rejection_reason',
         'notes',
         'attachment_file',
+        'attachments',
         'qc_user_id',
         'qc_status',
         'qc_notes',
@@ -39,11 +40,35 @@ class Basto extends Model
         'reviewed_at'     => 'datetime',
         'qc_verified_at'  => 'datetime',
         'qc_checklist'    => 'array',
+        'attachments'     => 'array',
         'cost_value'      => 'decimal:2',
         'cost_based'      => 'decimal:2',
         'cost_date_start' => 'date',
         'cost_date_end'   => 'date',
     ];
+
+    /**
+     * Mengambil seluruh lampiran berkas (baik format baru multi-attachments maupun legacy single file).
+     */
+    public function getAllAttachmentsAttribute(): array
+    {
+        if (!empty($this->attachments) && is_array($this->attachments)) {
+            return $this->attachments;
+        }
+
+        if (!empty($this->attachment_file)) {
+            return [
+                [
+                    'name' => basename($this->attachment_file),
+                    'path' => $this->attachment_file,
+                    'size' => null,
+                    'ext'  => strtolower(pathinfo($this->attachment_file, PATHINFO_EXTENSION)),
+                ]
+            ];
+        }
+
+        return [];
+    }
 
     /**
      * Relasi ke DMO (User yang mengajukan).

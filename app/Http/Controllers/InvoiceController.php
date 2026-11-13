@@ -142,6 +142,38 @@ class InvoiceController extends Controller
     /**
      * Tampilkan form buat invoice.
      */
+    /**
+     * API Ambil daftar Purchase Order untuk Proyek tertentu (Poin 4: Multi-PO per Proyek).
+     */
+    public function getProjectPOs($projectId)
+    {
+        $pos = \App\Models\PurchaseOrder::where('project_id', $projectId)
+            ->with('invoices')
+            ->orderBy('id', 'desc')
+            ->get()
+            ->map(function ($po) {
+                $billed = (float) $po->invoices->sum('invoice_amount');
+                return [
+                    'id'               => $po->id,
+                    'po_number'        => $po->po_number,
+                    'vendor_name'      => $po->vendor_name,
+                    'po_title'         => $po->po_title,
+                    'po_amount'        => (float) $po->po_amount,
+                    'po_amount_fmt'    => 'Rp ' . number_format($po->po_amount, 0, ',', '.'),
+                    'term_of_payment'  => $po->term_of_payment ?? 30,
+                    'total_billed'     => $billed,
+                    'total_billed_fmt' => 'Rp ' . number_format($billed, 0, ',', '.'),
+                    'remaining'        => (float) max(0, $po->po_amount - $billed),
+                    'remaining_fmt'    => 'Rp ' . number_format(max(0, $po->po_amount - $billed), 0, ',', '.'),
+                    'status'           => $po->status,
+                    'status_label'     => $po->status_label,
+                    'invoice_count'    => $po->invoices->count(),
+                ];
+            });
+
+        return response()->json($pos);
+    }
+
     public function create(Request $request)
     {
         // Dropdown project
@@ -162,11 +194,18 @@ class InvoiceController extends Controller
             $selectedBasto = Basto::where('project_id', $request->project_id)->where('status', 'approved')->latest()->first();
         }
 
-        return view('invoice.create', compact('projects', 'kontraksMap', 'salesList', 'selectedBasto', 'vendorList'));
+        // Ambil list PO jika project_id dipilih
+        $initialPOs = collect();
+        if ($request->filled('project_id') || ($selectedBasto && $selectedBasto->project_id)) {
+            $pid = $request->input('project_id', $selectedBasto->project_id ?? null);
+            $initialPOs = \App\Models\PurchaseOrder::where('project_id', $pid)->orderBy('id', 'desc')->get();
+        }
+
+        return view('invoice.create', compact('projects', 'kontraksMap', 'salesList', 'selectedBasto', 'vendorList', 'initialPOs'));
     }
 
     /**
-     * Simpan invoice baru.
+     * Simpan invoice baru (Nilai riil tanpa PPN & PPh sesuai instruksi User).
      */
     public function store(Request $request)
     {
@@ -175,38 +214,46 @@ class InvoiceController extends Controller
         }
 
         $validated = $request->validate([
-            'invoice_number'  => 'required|string|max:100|unique:invoices,invoice_number',
-            'project_id'      => 'required|string|max:100',
-            'customer'        => 'required|string|max:255',
-            'sales_user_id'   => 'nullable|integer',
-            'invoice_date'    => 'required|date',
-            'due_date'        => 'required|date|after_or_equal:invoice_date',
-            'subtotal'        => 'nullable|numeric|min:0',
-            'tax_ppn_percent' => 'nullable|numeric|min:0|max:100',
-            'tax_pph_percent' => 'nullable|numeric|min:0|max:100',
-            'invoice_amount'  => 'required|numeric|min:0',
-            'notes'           => 'nullable|string',
+            'invoice_number'    => 'required|string|max:100|unique:invoices,invoice_number',
+            'project_id'        => 'required|string|max:100',
+            'purchase_order_id' => 'nullable|integer',
+            'po_number'         => 'nullable|string|max:100',
+            'termin_ke'         => 'nullable|integer',
+            'termin_label'      => 'nullable|string|max:150',
+            'customer'          => 'required|string|max:255',
+            'sales_user_id'     => 'nullable|integer',
+            'invoice_date'      => 'required|date',
+            'due_date'          => 'required|date|after_or_equal:invoice_date',
+            'term_of_payment'   => 'nullable|integer|min:0',
+            'invoice_amount'    => 'required|numeric|min:0',
+            'notes'             => 'nullable|string',
         ], [
             'invoice_number.unique'   => 'Nomor invoice sudah terdaftar.',
             'customer.required'       => 'Nama vendor / penyedia wajib diisi.',
             'due_date.after_or_equal' => 'Tanggal jatuh tempo harus setelah atau sama dengan tanggal invoice.',
         ]);
 
-        $subtotal = (float)($request->subtotal ?? $request->invoice_amount ?? 0);
-        $ppnPercent = (float)($request->tax_ppn_percent ?? 11.00);
-        $pphPercent = (float)($request->tax_pph_percent ?? 0.00);
+        // Nilai riil tanpa PPN dan PPh
+        $realAmount = (float) $request->invoice_amount;
 
-        $ppnAmount = round($subtotal * ($ppnPercent / 100), 2);
-        $pphAmount = round($subtotal * ($pphPercent / 100), 2);
-        $totalAfterTax = round($subtotal + $ppnAmount - $pphAmount, 2);
+        $validated['subtotal']        = $realAmount;
+        $validated['tax_ppn_percent'] = 0;
+        $validated['tax_ppn_amount']  = 0;
+        $validated['tax_pph_percent'] = 0;
+        $validated['tax_pph_amount']  = 0;
+        $validated['total_after_tax'] = $realAmount;
+        $validated['invoice_amount']  = $realAmount;
 
-        $validated['subtotal']        = $subtotal;
-        $validated['tax_ppn_percent'] = $ppnPercent;
-        $validated['tax_ppn_amount']  = $ppnAmount;
-        $validated['tax_pph_percent'] = $pphPercent;
-        $validated['tax_pph_amount']  = $pphAmount;
-        $validated['total_after_tax'] = $totalAfterTax;
-        $validated['invoice_amount']  = $totalAfterTax > 0 ? $totalAfterTax : $subtotal;
+        // Resolve PO info jika dipilih
+        if (!empty($validated['purchase_order_id'])) {
+            $po = \App\Models\PurchaseOrder::find($validated['purchase_order_id']);
+            if ($po) {
+                $validated['po_number'] = $po->po_number;
+                if (empty($validated['customer'])) {
+                    $validated['customer'] = $po->vendor_name;
+                }
+            }
+        }
 
         // Resolve project name dari kontrak
         $kontrak = Kontrak::where('project_id', $request->project_id)->first();
@@ -214,6 +261,12 @@ class InvoiceController extends Controller
         
         if (auth()->user()->hasRole('finance')) {
             $validated['finance_user_id'] = auth()->id();
+        }
+
+        // Simpan lampiran berkas invoice jika diunggah
+        if ($request->hasFile('invoice_file')) {
+            $path = $request->file('invoice_file')->store('invoices', 'public');
+            $validated['file_attachment'] = $path;
         }
 
         $invoice = Invoice::create($validated);
@@ -265,6 +318,7 @@ class InvoiceController extends Controller
         }
 
         $projects = Kontrak::distinct()->orderBy('project_id')->pluck('project_name', 'project_id');
+        $kontraksMap = Kontrak::select('project_id', 'nilai_kontrak', 'nama_pelanggan')->get()->keyBy('project_id');
         $salesList = User::where('role', 'sales')->get();
 
         $masterVendors = \App\Models\MasterVendor::where('is_active', true)->orderBy('nama_vendor')->pluck('nama_vendor')->toArray();
@@ -272,7 +326,9 @@ class InvoiceController extends Controller
         $vendorList = array_values(array_unique(array_filter(array_merge($masterVendors, $realisasiVendors))));
         sort($vendorList);
 
-        return view('invoice.edit', compact('invoice', 'projects', 'salesList', 'vendorList'));
+        $initialPOs = \App\Models\PurchaseOrder::where('project_id', $invoice->project_id)->orderBy('id', 'desc')->get();
+
+        return view('invoice.edit', compact('invoice', 'projects', 'kontraksMap', 'salesList', 'vendorList', 'initialPOs'));
     }
 
     /**
@@ -295,39 +351,51 @@ class InvoiceController extends Controller
         }
 
         $validated = $request->validate([
-            'invoice_number'  => 'required|string|max:100|unique:invoices,invoice_number,' . $id,
-            'project_id'      => 'required|string|max:100',
-            'customer'        => 'required|string|max:255',
-            'sales_user_id'   => 'nullable|integer',
-            'invoice_date'    => 'required|date',
-            'due_date'        => 'required|date|after_or_equal:invoice_date',
-            'subtotal'        => 'nullable|numeric|min:0',
-            'tax_ppn_percent' => 'nullable|numeric|min:0|max:100',
-            'tax_pph_percent' => 'nullable|numeric|min:0|max:100',
-            'invoice_amount'  => 'required|numeric|min:0',
-            'notes'           => 'nullable|string',
+            'invoice_number'    => 'required|string|max:100|unique:invoices,invoice_number,' . $id,
+            'project_id'        => 'required|string|max:100',
+            'purchase_order_id' => 'nullable|integer',
+            'po_number'         => 'nullable|string|max:100',
+            'termin_ke'         => 'nullable|integer',
+            'termin_label'      => 'nullable|string|max:150',
+            'customer'          => 'required|string|max:255',
+            'sales_user_id'     => 'nullable|integer',
+            'invoice_date'      => 'required|date',
+            'due_date'          => 'required|date|after_or_equal:invoice_date',
+            'term_of_payment'   => 'nullable|integer|min:0',
+            'invoice_amount'    => 'required|numeric|min:0',
+            'notes'             => 'nullable|string',
         ], [
             'customer.required' => 'Nama vendor / penyedia wajib diisi.',
         ]);
 
-        $subtotal = (float)($request->subtotal ?? $request->invoice_amount ?? $invoice->subtotal);
-        $ppnPercent = (float)($request->tax_ppn_percent ?? 11.00);
-        $pphPercent = (float)($request->tax_pph_percent ?? 0.00);
+        $realAmount = (float) $request->invoice_amount;
 
-        $ppnAmount = round($subtotal * ($ppnPercent / 100), 2);
-        $pphAmount = round($subtotal * ($pphPercent / 100), 2);
-        $totalAfterTax = round($subtotal + $ppnAmount - $pphAmount, 2);
+        $validated['subtotal']        = $realAmount;
+        $validated['tax_ppn_percent'] = 0;
+        $validated['tax_ppn_amount']  = 0;
+        $validated['tax_pph_percent'] = 0;
+        $validated['tax_pph_amount']  = 0;
+        $validated['total_after_tax'] = $realAmount;
+        $validated['invoice_amount']  = $realAmount;
 
-        $validated['subtotal']        = $subtotal;
-        $validated['tax_ppn_percent'] = $ppnPercent;
-        $validated['tax_ppn_amount']  = $ppnAmount;
-        $validated['tax_pph_percent'] = $pphPercent;
-        $validated['tax_pph_amount']  = $pphAmount;
-        $validated['total_after_tax'] = $totalAfterTax;
-        $validated['invoice_amount']  = $totalAfterTax > 0 ? $totalAfterTax : $subtotal;
+        // Resolve PO info jika dipilih
+        if (!empty($validated['purchase_order_id'])) {
+            $po = \App\Models\PurchaseOrder::find($validated['purchase_order_id']);
+            if ($po) {
+                $validated['po_number'] = $po->po_number;
+                if (empty($validated['customer'])) {
+                    $validated['customer'] = $po->vendor_name;
+                }
+            }
+        }
 
         $kontrak = Kontrak::where('project_id', $request->project_id)->first();
         $validated['project_name'] = $kontrak ? $kontrak->project_name : $invoice->project_name;
+
+        if ($request->hasFile('invoice_file')) {
+            $path = $request->file('invoice_file')->store('invoices', 'public');
+            $validated['file_attachment'] = $path;
+        }
 
         $oldData = $invoice->toArray();
         $invoice->update($validated);

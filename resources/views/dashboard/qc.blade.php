@@ -867,6 +867,138 @@
         </div>
         @endif
 
+        {{-- POIN 3: MATRIKS STATUS TERMIN & PENAGIHAN PROYEK (MILESTONE STATUS GRID) --}}
+        @if(!empty($terminMatrixList) && count($terminMatrixList) > 0)
+        <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden" id="sectionTerminMatrix">
+            <div class="card-header bg-white border-0 py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div>
+                    <div class="card-title mb-0 fs-6 fw-bold text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-grid-3x3-gap-fill text-primary"></i>
+                        <span>Matriks Status Termin &amp; Penagihan Proyek (Milestone Payment Grid)</span>
+                    </div>
+                    <div class="small text-muted mt-0.5">
+                        Monitoring visual status penagihan per termin milestone: Lunas (Hijau), Proses/Ditagih (Kuning), Belum Ditagih/Overdue (Merah), Belum Jatuh Tempo (Abu-abu).
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2.5 py-1 rounded-pill fw-bold small">
+                        <i class="bi bi-check-circle-fill me-1"></i>{{ $matrixSummary['paid'] ?? 0 }} Lunas
+                    </span>
+                    <span class="badge bg-warning bg-opacity-10 text-warning-emphasis border border-warning border-opacity-25 px-2.5 py-1 rounded-pill fw-bold small">
+                        <i class="bi bi-clock-history me-1"></i>{{ $matrixSummary['process'] ?? 0 }} Sedang Ditagih
+                    </span>
+                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2.5 py-1 rounded-pill fw-bold small">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ $matrixSummary['overdue'] ?? 0 }} Belum Tagih / Overdue
+                    </span>
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 px-2.5 py-1 rounded-pill fw-bold small">
+                        <i class="bi bi-dash-circle me-1"></i>{{ $matrixSummary['upcoming'] ?? 0 }} Belum Tempo
+                    </span>
+                </div>
+            </div>
+
+            <!-- Quick Search bar for Matrix -->
+            <div class="px-4 py-2 bg-light border-top border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2" style="max-width: 320px; width: 100%;">
+                    <i class="bi bi-search text-muted small"></i>
+                    <input type="text" id="matrixSearchInputQC" class="form-control form-control-sm bg-white" placeholder="Cari ID / nama proyek dalam matriks...">
+                </div>
+                <div class="small text-muted">
+                    Menampilkan <strong>{{ count($terminMatrixList) }}</strong> Proyek
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="matrixTableQC" style="font-size: 0.82rem;">
+                    <thead class="table-light text-uppercase text-secondary fw-bold" style="font-size: 0.72rem;">
+                        <tr>
+                            <th class="ps-4 py-3" style="min-width: 220px;">Project ID &amp; Nama</th>
+                            <th style="min-width: 140px;">Pagu Riil (Rp)</th>
+                            <th class="text-center" style="min-width: 170px;">
+                                Termin 1 (DP 20%)
+                                <div class="fw-normal text-muted" style="font-size:0.65rem; text-transform:none;">Uang Muka / Kick-off</div>
+                            </th>
+                            <th class="text-center" style="min-width: 170px;">
+                                Termin 2 (50%)
+                                <div class="fw-normal text-muted" style="font-size:0.65rem; text-transform:none;">Progres 50%</div>
+                            </th>
+                            <th class="text-center" style="min-width: 170px;">
+                                Termin 3 (75%)
+                                <div class="fw-normal text-muted" style="font-size:0.65rem; text-transform:none;">Progres 75%</div>
+                            </th>
+                            <th class="text-center" style="min-width: 170px;">
+                                Termin 4 (100%)
+                                <div class="fw-normal text-muted" style="font-size:0.65rem; text-transform:none;">Pelunasan / BASTO Sah</div>
+                            </th>
+                            <th class="text-center pe-4" style="width: 100px;">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach($terminMatrixList as $tm)
+                        <tr class="matrix-row-qc">
+                            <td class="ps-4">
+                                <div class="fw-bold text-dark search-target-name-qc">{{ $tm['project_name'] }}</div>
+                                <div class="d-flex align-items-center gap-1 mt-0.5">
+                                    <span class="badge bg-light text-secondary border font-monospace search-target-id-qc" style="font-size:0.68rem;">{{ $tm['project_id'] }}</span>
+                                    <span class="text-muted" style="font-size:0.7rem;">&bull; SM: {{ $tm['service_manager'] ?? '—' }}</span>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="font-monospace fw-bold text-dark">
+                                    Rp {{ number_format($tm['pagu'], 0, ',', '.') }}
+                                </div>
+                                <div class="text-muted small" style="font-size: 0.68rem;">
+                                    {{ $tm['po_count'] }} PO Rekanan
+                                </div>
+                            </td>
+                            @foreach([1, 2, 3, 4] as $tKe)
+                                @php
+                                    $ms = $tm['milestones'][$tKe] ?? null;
+                                    $bgMap = [
+                                        'paid'     => 'background:#f0fdf4; border:1.5px solid #86efac; color:#15803d;',
+                                        'process'  => 'background:#fffbeb; border:1.5px solid #fde047; color:#854d0e;',
+                                        'overdue'  => 'background:#fef2f2; border:1.5px solid #fca5a5; color:#b91c1c;',
+                                        'upcoming' => 'background:#f8fafc; border:1px dashed #cbd5e1; color:#64748b;',
+                                    ];
+                                    $style = $bgMap[$ms['status'] ?? 'upcoming'] ?? $bgMap['upcoming'];
+                                @endphp
+                                <td class="p-2">
+                                    <div class="rounded-3 p-2 text-center transition-all" style="{{ $style }}">
+                                        <div class="d-flex align-items-center justify-content-between mb-1">
+                                            <span class="badge bg-white bg-opacity-75 text-dark border py-0.5 px-1.5 fw-bold" style="font-size: 0.64rem;">
+                                                T-{{ $tKe }}
+                                            </span>
+                                            <span class="fw-bold text-uppercase" style="font-size: 0.65rem;">
+                                                {{ $ms['text'] ?? 'TEMPO' }}
+                                            </span>
+                                        </div>
+                                        <div class="font-monospace fw-bold" style="font-size: 0.76rem;">
+                                            {{ $ms['amount'] > 0 ? $ms['amount_fmt'] : ($ms['status'] === 'overdue' ? 'Belum Dibuat' : '—') }}
+                                        </div>
+                                        @if(!empty($ms['inv_number']))
+                                            <div class="text-truncate mt-0.5" style="font-size: 0.66rem; opacity: 0.85;" title="{{ $ms['inv_number'] }}">
+                                                #{{ $ms['inv_number'] }}
+                                            </div>
+                                        @elseif($ms['status'] === 'overdue')
+                                            <a href="{{ route('invoice.create', ['project_id' => $tm['project_id']]) }}" class="btn btn-xs btn-outline-danger py-0 px-1.5 mt-1 fw-bold text-decoration-none d-inline-block" style="font-size: 0.64rem;">
+                                                + Buat Faktur
+                                            </a>
+                                        @endif
+                                    </div>
+                                </td>
+                            @endforeach
+                            <td class="text-center pe-4">
+                                <a href="{{ route('invoice.index', ['project_id' => $tm['project_id']]) }}" class="btn btn-xs btn-outline-primary py-1 px-2 fw-semibold" style="font-size: 0.72rem;" title="Lihat Rekonsiliasi Tagihan">
+                                    <i class="bi bi-receipt me-0.5"></i>Invoice
+                                </a>
+                            </td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        @endif
+
         {{-- ROW 1 CHARTS: TREN BULANAN + GAUGE CAPAIAN ANGGARAN --}}
         <div class="row g-3 mb-4">
             {{-- Tren Bulanan (Realisasi vs Prognosa) --}}
@@ -2263,6 +2395,22 @@ function triggerChartsRedraw() {
 
 document.addEventListener('DOMContentLoaded', () => {
     initCharts();
+
+    const matrixSearchQC = document.getElementById('matrixSearchInputQC');
+    if (matrixSearchQC) {
+        matrixSearchQC.addEventListener('input', function() {
+            const q = this.value.toLowerCase().trim();
+            document.querySelectorAll('#matrixTableQC .matrix-row-qc').forEach(row => {
+                const name = (row.querySelector('.search-target-name-qc')?.textContent || '').toLowerCase();
+                const id = (row.querySelector('.search-target-id-qc')?.textContent || '').toLowerCase();
+                if (name.includes(q) || id.includes(q)) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+    }
 });
 </script>
 @endpush

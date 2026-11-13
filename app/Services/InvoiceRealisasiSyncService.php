@@ -177,8 +177,8 @@ class InvoiceRealisasiSyncService
                         $amount = (float) $pRow->total_amount;
                         if ($amount <= 0) continue;
 
-                        $subtotal = round($amount / 1.11, 2);
-                        $ppn = round($amount - $subtotal, 2);
+                        $subtotal = $amount;
+                        $ppn = 0;
                         $year = $pRow->latest_year ?: date('Y');
 
                         $cleanCode = preg_replace('/[^A-Za-z0-9]/', '', $pRow->project_id);
@@ -192,13 +192,13 @@ class InvoiceRealisasiSyncService
                             'invoice_date'     => now()->subMonths(1)->startOfMonth(),
                             'due_date'         => now()->subMonths(1)->endOfMonth(),
                             'subtotal'         => $subtotal,
-                            'tax_ppn_percent'  => 11.00,
-                            'tax_ppn_amount'   => $ppn,
+                            'tax_ppn_percent'  => 0,
+                            'tax_ppn_amount'   => 0,
                             'total_after_tax'  => $amount,
                             'invoice_amount'   => $amount,
                             'payment_amount'   => $isPaid ? $amount : 0,
                             'payment_status'   => $isPaid ? 'paid' : 'unpaid',
-                            'notes'            => 'Auto-sinkronisasi dari data realisasi pengadaan',
+                            'notes'            => 'Auto-sinkronisasi dari data realisasi pengadaan (Nilai riil tanpa PPN/PPh)',
                         ]);
 
                         $stats['invoices_created']++;

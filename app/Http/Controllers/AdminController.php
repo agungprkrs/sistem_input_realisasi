@@ -12,12 +12,16 @@ class AdminController extends Controller
 {
     public function __construct()
     {
-        $this->middleware(['auth', 'role:admin'])->except(['stopImpersonate']);
+        $this->middleware(['auth', 'role:admin,osm_qc'])->except(['stopImpersonate']);
         $this->middleware('auth')->only(['stopImpersonate']);
     }
 
     public function dashboard()
     {
+        if (auth()->check() && auth()->user()->hasRole('admin')) {
+            return redirect()->route('dashboard');
+        }
+
         $totalUser = User::count();
 
         // Roles count

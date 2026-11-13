@@ -16,7 +16,7 @@ class ProcurementController extends Controller
     public function __construct()
     {
         $this->middleware('auth');
-        $this->middleware('role:procurement,admin');
+        $this->middleware('role:procurement,admin,dmo');
     }
 
     /**
@@ -52,7 +52,7 @@ class ProcurementController extends Controller
             ->get();
 
         // 6. Daftar PO Terkini
-        $recentOrders = PurchaseOrder::orderBy('id', 'desc')->limit(6)->get();
+        $recentOrders = PurchaseOrder::with('createdBy')->orderBy('id', 'desc')->limit(6)->get();
 
         return view('procurement.dashboard', compact(
             'totalPoCommitment', 'totalPoIssued', 'totalPoActive', 'totalPoCompleted',
@@ -95,7 +95,7 @@ class ProcurementController extends Controller
     {
         $filters = $request->only(['search', 'status', 'project_id', 'vendor']);
 
-        $query = PurchaseOrder::query();
+        $query = PurchaseOrder::with('createdBy');
 
         if (!empty($filters['search'])) {
             $s = $filters['search'];
@@ -103,7 +103,11 @@ class ProcurementController extends Controller
                 $q->where('po_number', 'like', "%{$s}%")
                   ->orWhere('po_title', 'like', "%{$s}%")
                   ->orWhere('vendor_name', 'like', "%{$s}%")
-                  ->orWhere('project_id', 'like', "%{$s}%");
+                  ->orWhere('project_id', 'like', "%{$s}%")
+                  ->orWhereHas('createdBy', function($userQ) use ($s) {
+                      $userQ->where('name', 'like', "%{$s}%")
+                            ->orWhere('role', 'like', "%{$s}%");
+                  });
             });
         }
 
@@ -133,6 +137,196 @@ class ProcurementController extends Controller
      */
     public function storeOrder(Request $request)
     {
+        $indoMonths = [
+            1 => 'JANUARI', 2 => 'FEBRUARI', 3 => 'MARET', 4 => 'APRIL',
+            5 => 'MEI', 6 => 'JUNI', 7 => 'JULI', 8 => 'AGUSTUS',
+            9 => 'SEPTEMBER', 10 => 'OKTOBER', 11 => 'NOVEMBER', 12 => 'DESEMBER'
+        ];
+
+        // 1. Cek apakah input berbentuk multiple items
+        if ($request->has('items') && is_array($request->input('items'))) {
+            $request->validate([
+                'project_id'                 => 'required|string',
+                'contract_file'              => 'nullable|file|mimes:pdf|max:10240',
+                'notes'                      => 'nullable|string',
+                'items'                      => 'required|array|min:1',
+                'items.*.po_number'          => 'required|string|distinct|unique:purchase_orders,po_number|max:100',
+                'items.*.vendor_name'        => 'required|string|max:255',
+                'items.*.po_title'           => 'required|string|max:255',
+                'items.*.po_amount'          => 'required|numeric|min:0',
+                'items.*.order_date'         => 'required|date',
+                'items.*.termin_type'        => 'nullable|string|in:OTC,MRC',
+                'items.*.prognosa_periode'   => 'nullable|string',
+                'items.*.prognosa_tahun'     => 'nullable|integer',
+            ], [
+                'project_id.required'        => 'Proyek terkait wajib dipilih.',
+                'items.required'             => 'Minimal satu pengadaan harus diinput.',
+                'items.*.po_number.required' => 'Nomor PO / SPK Pengadaan wajib diisi.',
+                'items.*.po_number.unique'   => 'Nomor PO :input sudah terdaftar sebelumnya.',
+                'items.*.po_number.distinct' => 'Terdapat nomor PO yang duplikat dalam pengisian ini.',
+                'items.*.vendor_name.required'=> 'Nama rekanan / vendor wajib diisi.',
+                'items.*.po_title.required'  => 'Judul / perihal pengadaan wajib diisi.',
+                'items.*.po_amount.required' => 'Nilai pesanan PO wajib diisi.',
+                'items.*.po_amount.min'      => 'Nilai pesanan PO tidak boleh bernilai negatif.',
+                'items.*.order_date.required'=> 'Tanggal terbit order wajib diisi.',
+            ]);
+
+            $project = Kontrak::where('project_id', $request->project_id)->first();
+            $projectName = $project ? $project->project_name : $request->project_id;
+
+            $contractFilePath = null;
+            if ($request->hasFile('contract_file')) {
+                $file = $request->file('contract_file');
+                $filename = 'PO_' . time() . '_' . preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $file->getClientOriginalName());
+                $contractFilePath = $file->storeAs('purchase_orders', $filename, 'public');
+            }
+
+            $createdCount = 0;
+            $totalAmount = 0;
+            $lastPoNumber = '';
+
+            foreach ($request->input('items') as $item) {
+                $orderDate = \Carbon\Carbon::parse($item['order_date'] ?? date('Y-m-d'));
+                $amount = (float) $item['po_amount'];
+                $terminType = !empty($item['termin_type']) ? strtoupper($item['termin_type']) : ($request->input('termin_type', 'OTC') ?: 'OTC');
+                
+                // Periode bulan target (prognosa)
+                $periode = !empty($item['prognosa_periode']) 
+                    ? strtoupper(trim($item['prognosa_periode'])) 
+                    : ($indoMonths[$orderDate->month] ?? 'JANUARI');
+
+                // Tahun target prognosa
+                $tahun = !empty($item['prognosa_tahun']) 
+                    ? (int) $item['prognosa_tahun'] 
+                    : (int) $orderDate->year;
+
+                // Hitung estimasi due date (default TOP 30 hari atau bulan periode)
+                $topDays = isset($item['term_of_payment']) ? (int) $item['term_of_payment'] : 30;
+                $dueDate = $orderDate->copy()->addDays($topDays);
+
+                // Catatan Termin / Notes
+                $itemNotes = !empty($item['notes']) ? trim($item['notes']) : (!empty($item['termin_notes']) ? trim($item['termin_notes']) : $request->input('notes'));
+
+                // Parsing array payment_schedules (khusus MRC dengan multi-periode)
+                $schedules = [];
+                if (!empty($item['schedules']) && is_array($item['schedules'])) {
+                    foreach ($item['schedules'] as $sch) {
+                        $rawNom = isset($sch['nominal']) ? (string) $sch['nominal'] : '0';
+                        $cleanNom = (float) preg_replace('/[^\d\.]/', '', $rawNom);
+                        if ($cleanNom > 0) {
+                            $schPeriode = !empty($sch['prognosa_periode']) ? strtoupper(trim($sch['prognosa_periode'])) : $periode;
+                            $schTahun = !empty($sch['prognosa_tahun']) ? (int) $sch['prognosa_tahun'] : $tahun;
+                            $schedules[] = [
+                                'nominal'          => $cleanNom,
+                                'prognosa_periode' => $schPeriode,
+                                'prognosa_tahun'   => $schTahun,
+                                'keterangan'       => !empty($sch['keterangan']) ? trim($sch['keterangan']) : null,
+                            ];
+                        }
+                    }
+                }
+
+                $po = PurchaseOrder::create([
+                    'po_number'          => trim($item['po_number']),
+                    'project_id'         => $request->project_id,
+                    'project_name'       => $projectName,
+                    'vendor_name'        => trim($item['vendor_name']),
+                    'po_title'           => trim($item['po_title']),
+                    'description'        => $item['description'] ?? $request->input('description'),
+                    'po_amount'          => $amount,
+                    'termin_type'        => $terminType,
+                    'term_of_payment'    => $topDays,
+                    'payment_due_date'   => $dueDate->format('Y-m-d'),
+                    'prognosa_periode'   => !empty($schedules) ? $schedules[0]['prognosa_periode'] : $periode,
+                    'prognosa_tahun'     => !empty($schedules) ? $schedules[0]['prognosa_tahun'] : $tahun,
+                    'payment_schedules'  => !empty($schedules) ? $schedules : null,
+                    'order_date'         => $orderDate->format('Y-m-d'),
+                    'delivery_deadline'  => !empty($item['delivery_deadline']) ? $item['delivery_deadline'] : null,
+                    'contract_file'      => $contractFilePath,
+                    'notes'              => $itemNotes,
+                    'created_by_user_id' => auth()->id(),
+                    'status'             => 'issued',
+                ]);
+
+                // Sinkronisasi otomatis ke Prognosa:
+                // Jika memiliki rincian multi-periode schedules, buat baris prognosa untuk masing-masing bulan & tahun
+                $satuanKerja = auth()->user()->hasRole('dmo') ? 'DMO' : 'PENGADAAN';
+
+                if (!empty($schedules)) {
+                    foreach ($schedules as $idx => $sch) {
+                        $schNote = !empty($sch['keterangan']) ? " - " . $sch['keterangan'] : "";
+                        Prognosa::create([
+                            'project_id'       => $po->project_id,
+                            'project_name'     => $po->project_name,
+                            'activity'         => $po->po_title,
+                            'satuan_kerja'     => $satuanKerja,
+                            'pic'              => auth()->user()->name,
+                            'prognosa_biaya'   => $sch['nominal'],
+                            'periode'          => $sch['prognosa_periode'],
+                            'partner'          => $po->vendor_name,
+                            'keterangan'       => "PO #{$po->po_number} (Termin " . ($idx + 1) . " - {$sch['prognosa_periode']} {$sch['prognosa_tahun']}{$schNote})",
+                            'tahun_original'   => $sch['prognosa_tahun'],
+                            'tahun_normalized' => $sch['prognosa_tahun'],
+                            'data_source'      => 'procurement_po',
+                            'po_id'            => $po->id,
+                            'is_overridden'    => false,
+                        ]);
+                    }
+                } else {
+                    Prognosa::create([
+                        'project_id'       => $po->project_id,
+                        'project_name'     => $po->project_name,
+                        'activity'         => $po->po_title,
+                        'satuan_kerja'     => $satuanKerja,
+                        'pic'              => auth()->user()->name,
+                        'prognosa_biaya'   => $po->po_amount,
+                        'periode'          => $periode,
+                        'partner'          => $po->vendor_name,
+                        'keterangan'       => "PO #{$po->po_number} ({$terminType} - Target {$periode} {$tahun})",
+                        'tahun_original'   => $tahun,
+                        'tahun_normalized' => $tahun,
+                        'data_source'      => 'procurement_po',
+                        'po_id'            => $po->id,
+                        'is_overridden'    => false,
+                    ]);
+                }
+
+                // Auto-sinkronisasi nomor PO & vendor ke Master Kontrak jika masih kosong
+                Kontrak::where('project_id', $po->project_id)
+                    ->where(function ($q) {
+                        $q->whereNull('contract_number')->orWhere('contract_number', '');
+                    })
+                    ->update(['contract_number' => $po->po_number]);
+
+                Kontrak::where('project_id', $po->project_id)
+                    ->where(function ($q) {
+                        $q->whereNull('resource_management')->orWhere('resource_management', '');
+                    })
+                    ->update(['resource_management' => $po->vendor_name]);
+
+                $createdCount++;
+                $totalAmount += $amount;
+                $lastPoNumber = $po->po_number;
+            }
+
+            if (class_exists(\App\Models\ActivityLog::class)) {
+                $actor = auth()->user()->hasRole('dmo') ? 'DMO' : 'Pengadaan';
+                \App\Models\ActivityLog::create([
+                    'user_id'     => auth()->id(),
+                    'action'      => 'CREATE_MULTIPLE_PO',
+                    'module'      => 'procurement',
+                    'record_id'   => $lastPoNumber,
+                    'description' => "{$actor} menerbitkan {$createdCount} Surat Pesanan (PO) untuk proyek {$request->project_id} senilai total Rp " . number_format($totalAmount, 0, ',', '.'),
+                    'ip_address'  => $request->ip(),
+                    'user_agent'  => $request->userAgent(),
+                ]);
+            }
+
+            return redirect()->route('procurement.orders')
+                ->with('success', "Berhasil menerbitkan {$createdCount} Surat Pesanan (PO) senilai total Rp " . number_format($totalAmount, 0, ',', '.') . " dan otomatis tersinkronisasi ke Prognosa.");
+        }
+
+        // 2. Fallback untuk input tunggal (single PO submission)
         $validated = $request->validate([
             'po_number'         => 'required|string|unique:purchase_orders,po_number|max:100',
             'project_id'        => 'required|string',
@@ -140,15 +334,17 @@ class ProcurementController extends Controller
             'po_title'          => 'required|string|max:255',
             'description'       => 'nullable|string',
             'po_amount'         => 'required|numeric|min:0',
-            'term_of_payment'   => 'required|integer|min:1|max:365',
+            'termin_type'       => 'nullable|string|in:OTC,MRC',
+            'term_of_payment'   => 'nullable|integer|min:1|max:365',
             'order_date'        => 'required|date',
             'delivery_deadline' => 'nullable|date|after_or_equal:order_date',
             'contract_file'     => 'nullable|file|mimes:pdf|max:10240',
             'notes'             => 'nullable|string',
+            'prognosa_periode'  => 'nullable|string',
+            'prognosa_tahun'    => 'nullable|integer',
         ], [
             'po_number.unique'       => 'Nomor PO / SPK Pengadaan sudah terdaftar.',
             'po_amount.min'          => 'Nilai PO tidak boleh negatif.',
-            'term_of_payment.min'    => 'Termin pembayaran minimal 1 hari.',
             'contract_file.max'      => 'File kontrak PDF maksimal 10 MB.',
         ]);
 
@@ -156,21 +352,21 @@ class ProcurementController extends Controller
         $validated['project_name'] = $project ? $project->project_name : $validated['project_id'];
         $validated['created_by_user_id'] = auth()->id();
         $validated['status'] = 'issued';
+        $validated['termin_type'] = $request->input('termin_type', 'OTC') ?: 'OTC';
 
-        // Hitung estimasi tanggal jatuh tempo pembayaran & bulan penagihan kas prognosa
         $orderDate = \Carbon\Carbon::parse($validated['order_date']);
-        $topDays = (int) $validated['term_of_payment'];
+        $topDays = (int) ($validated['term_of_payment'] ?? 30);
         $dueDate = $orderDate->copy()->addDays($topDays);
 
-        $indoMonths = [
-            1 => 'JANUARI', 2 => 'FEBRUARI', 3 => 'MARET', 4 => 'APRIL',
-            5 => 'MEI', 6 => 'JUNI', 7 => 'JULI', 8 => 'AGUSTUS',
-            9 => 'SEPTEMBER', 10 => 'OKTOBER', 11 => 'NOVEMBER', 12 => 'DESEMBER'
-        ];
+        $prognosaBulan = !empty($validated['prognosa_periode']) 
+            ? strtoupper($validated['prognosa_periode']) 
+            : ($indoMonths[$dueDate->month] ?? 'JANUARI');
+            
+        $prognosaTahun = !empty($validated['prognosa_tahun'])
+            ? (int) $validated['prognosa_tahun']
+            : (int) $dueDate->year;
 
-        $prognosaBulan = $indoMonths[$dueDate->month] ?? 'JANUARI';
-        $prognosaTahun = (int) $dueDate->year;
-
+        $validated['term_of_payment'] = $topDays;
         $validated['payment_due_date'] = $dueDate->format('Y-m-d');
         $validated['prognosa_periode'] = $prognosaBulan;
         $validated['prognosa_tahun']   = $prognosaTahun;
@@ -182,25 +378,70 @@ class ProcurementController extends Controller
             $validated['contract_file'] = $path;
         }
 
+        $schedules = [];
+        if ($request->has('schedules') && is_array($request->input('schedules'))) {
+            foreach ($request->input('schedules') as $sch) {
+                $rawNom = isset($sch['nominal']) ? (string) $sch['nominal'] : '0';
+                $cleanNom = (float) preg_replace('/[^\d\.]/', '', $rawNom);
+                if ($cleanNom > 0) {
+                    $schPeriode = !empty($sch['prognosa_periode']) ? strtoupper(trim($sch['prognosa_periode'])) : $prognosaBulan;
+                    $schTahun = !empty($sch['prognosa_tahun']) ? (int) $sch['prognosa_tahun'] : $prognosaTahun;
+                    $schedules[] = [
+                        'nominal'          => $cleanNom,
+                        'prognosa_periode' => $schPeriode,
+                        'prognosa_tahun'   => $schTahun,
+                        'keterangan'       => !empty($sch['keterangan']) ? trim($sch['keterangan']) : null,
+                    ];
+                }
+            }
+        }
+        if (!empty($schedules)) {
+            $validated['payment_schedules'] = $schedules;
+        }
+
         $po = PurchaseOrder::create($validated);
 
         // Otomatis sinkronisasi proyeksi penagihan ke tabel Prognosa dengan data_source = 'procurement_po'
-        Prognosa::create([
-            'project_id'       => $po->project_id,
-            'project_name'     => $po->project_name,
-            'activity'         => $po->po_title,
-            'satuan_kerja'     => 'PENGADAAN',
-            'pic'              => auth()->user()->name,
-            'prognosa_biaya'   => $po->po_amount,
-            'periode'          => $prognosaBulan,
-            'partner'          => $po->vendor_name,
-            'keterangan'       => "Prognosa Berbasis PO #{$po->po_number} (Termin TOP {$topDays} Hari)",
-            'tahun_original'   => $prognosaTahun,
-            'tahun_normalized' => $prognosaTahun,
-            'data_source'      => 'procurement_po',
-            'po_id'            => $po->id,
-            'is_overridden'    => false,
-        ]);
+        $satuanKerja = auth()->user()->hasRole('dmo') ? 'DMO' : 'PENGADAAN';
+
+        if (!empty($schedules)) {
+            foreach ($schedules as $idx => $sch) {
+                $schNote = !empty($sch['keterangan']) ? " - " . $sch['keterangan'] : "";
+                Prognosa::create([
+                    'project_id'       => $po->project_id,
+                    'project_name'     => $po->project_name,
+                    'activity'         => $po->po_title,
+                    'satuan_kerja'     => $satuanKerja,
+                    'pic'              => auth()->user()->name,
+                    'prognosa_biaya'   => $sch['nominal'],
+                    'periode'          => $sch['prognosa_periode'],
+                    'partner'          => $po->vendor_name,
+                    'keterangan'       => "PO #{$po->po_number} (Termin " . ($idx + 1) . " - {$sch['prognosa_periode']} {$sch['prognosa_tahun']}{$schNote})",
+                    'tahun_original'   => $sch['prognosa_tahun'],
+                    'tahun_normalized' => $sch['prognosa_tahun'],
+                    'data_source'      => 'procurement_po',
+                    'po_id'            => $po->id,
+                    'is_overridden'    => false,
+                ]);
+            }
+        } else {
+            Prognosa::create([
+                'project_id'       => $po->project_id,
+                'project_name'     => $po->project_name,
+                'activity'         => $po->po_title,
+                'satuan_kerja'     => $satuanKerja,
+                'pic'              => auth()->user()->name,
+                'prognosa_biaya'   => $po->po_amount,
+                'periode'          => $prognosaBulan,
+                'partner'          => $po->vendor_name,
+                'keterangan'       => "Prognosa Berbasis PO #{$po->po_number} ({$po->termin_type} - {$prognosaBulan} {$prognosaTahun})",
+                'tahun_original'   => $prognosaTahun,
+                'tahun_normalized' => $prognosaTahun,
+                'data_source'      => 'procurement_po',
+                'po_id'            => $po->id,
+                'is_overridden'    => false,
+            ]);
+        }
 
         // Auto-sinkronisasi nomor PO & vendor ke Master Kontrak jika masih kosong
         Kontrak::where('project_id', $po->project_id)
@@ -221,14 +462,14 @@ class ProcurementController extends Controller
                 'action'      => 'CREATE',
                 'module'      => 'procurement',
                 'record_id'   => (string) $po->id,
-                'description' => "Pengadaan (Reza) menerbitkan PO #{$po->po_number} senilai Rp " . number_format($po->po_amount, 0, ',', '.') . " dengan TOP {$topDays} hari (Jatuh tempo {$prognosaBulan} {$prognosaTahun})",
+                'description' => "Pengadaan menerbitkan PO #{$po->po_number} senilai Rp " . number_format($po->po_amount, 0, ',', '.') . " ({$po->termin_type} Periode {$prognosaBulan} {$prognosaTahun})",
                 'ip_address'  => $request->ip(),
                 'user_agent'  => $request->userAgent(),
             ]);
         }
 
         return redirect()->route('procurement.orders')
-            ->with('success', "PO [{$po->po_number}] berhasil diterbitkan dengan termin {$topDays} hari. Estimasi tagihan otomatis masuk ke Prognosa {$prognosaBulan} {$prognosaTahun}.");
+            ->with('success', "PO [{$po->po_number}] berhasil diterbitkan ({$po->termin_type}). Estimasi tagihan otomatis masuk ke Prognosa {$prognosaBulan} {$prognosaTahun}.");
     }
 
     /**
@@ -262,6 +503,18 @@ class ProcurementController extends Controller
     public function completeVerification($id)
     {
         $po = PurchaseOrder::findOrFail($id);
+
+        // PROTEKSI VALIDASI 3-WAY MATCH:
+        // 1. Validasi Pilar 2: Dokumen BASTO harus sudah Approved oleh Service Manager & QC
+        if (!$po->hasApprovedBasto()) {
+            return back()->with('error', "Gagal Verifikasi 3-Way Match: Belum ada dokumen BASTO yang disetujui (Approved) oleh Service Manager & QC untuk proyek [{$po->project_id}]. Pengadaan tidak dapat mengesahkan pembayaran sebelum pekerjaan selesai diverifikasi.");
+        }
+
+        // 2. Validasi Pilar 3: Dokumen Tagihan / Invoice harus sudah diinput oleh Admin
+        if (!$po->hasVendorInvoice()) {
+            return back()->with('error', "Gagal Verifikasi 3-Way Match: Admin belum menginput dokumen tagihan/invoice vendor untuk proyek [{$po->project_id}]. Penyelarasan matching tidak dapat disahkan tanpa data tagihan.");
+        }
+
         $po->update(['status' => 'completed']);
 
         // Sesuai Diagram Alur Bisnis Step 11:
@@ -275,6 +528,23 @@ class ProcurementController extends Controller
         }
         \App\Models\Invoice::where('project_id', $po->project_id)->update(['payment_status' => 'paid']);
 
-        return back()->with('success', "PO [{$po->po_number}] telah terverifikasi 3-Way Match secara sah dan status tagihan vendor telah menjadi PAID (Selesai).");
+        // Pastikan record invoice tersedia untuk proyek ini
+        if (class_exists(\App\Services\InvoiceRealisasiSyncService::class)) {
+            app(\App\Services\InvoiceRealisasiSyncService::class)->reconcileAll(true);
+        }
+
+        if (class_exists(\App\Models\ActivityLog::class)) {
+            \App\Models\ActivityLog::create([
+                'user_id'     => auth()->id(),
+                'action'      => 'VERIFY',
+                'module'      => 'procurement',
+                'record_id'   => (string) $po->id,
+                'description' => "Pengadaan mengesahkan 3-Way Match PO #{$po->po_number} (BASTO Valid & Tagihan Admin Lunas)",
+                'ip_address'  => request()->ip(),
+                'user_agent'  => request()->userAgent(),
+            ]);
+        }
+
+        return back()->with('success', "PO [{$po->po_number}] telah terverifikasi 3-Way Match secara sah! Seluruh pilar (PO, BASTO, Invoice) telah terpenuhi dan status tagihan vendor telah menjadi PAID (Selesai).");
     }
 }

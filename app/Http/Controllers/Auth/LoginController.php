@@ -62,11 +62,6 @@ class LoginController extends Controller
 
             $request->session()->regenerate();
 
-            if ($user->hasRole('admin')) {
-                return redirect()->intended(route('admin.dashboard'))
-                    ->with('success', 'Selamat datang kembali, ' . $user->name . '!');
-            }
-
             if ($user->hasRole('procurement')) {
                 return redirect()->route('procurement.dashboard')
                     ->with('success', 'Selamat datang di Procurement Command Hub, ' . $user->name . '!');

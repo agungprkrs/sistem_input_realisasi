@@ -21,11 +21,12 @@
         </div>
 
         @php
+            $isPaidRealisasi = strtoupper($realisasi->status ?? '') === 'PAID';
             $step1 = true;
             $step2 = !empty($basto);
             $step3 = $basto && in_array($basto->status, ['approved', 'completed']);
-            $step4 = !empty($invoice);
-            $step5 = $invoice && in_array(strtolower($invoice->payment_status), ['paid', 'lunas']);
+            $step4 = !empty($invoice) || $isPaidRealisasi;
+            $step5 = ($invoice && in_array(strtolower($invoice->payment_status), ['paid', 'lunas'])) || $isPaidRealisasi;
         @endphp
 
         <div class="row g-2 text-center position-relative">
@@ -90,7 +91,7 @@
                     </div>
                     <div class="fw-bold fs-8 {{ $step4 ? 'text-success' : 'text-secondary' }}">4. Penerbitan Invoice</div>
                     <div class="text-secondary fs-9 mt-1 text-truncate">
-                        {{ $invoice ? $invoice->invoice_number : 'Belum terbit' }}
+                        {{ $invoice ? $invoice->invoice_number : ($isPaidRealisasi ? 'Terverifikasi (PAID)' : 'Belum terbit') }}
                     </div>
                 </div>
             </div>
@@ -103,7 +104,7 @@
                     </div>
                     <div class="fw-bold fs-8 {{ $step5 ? 'text-success' : ($invoice ? 'text-info' : 'text-secondary') }}">5. Pembayaran Lunas</div>
                     <div class="text-secondary fs-9 mt-1 text-truncate">
-                        {{ $invoice ? strtoupper($invoice->payment_status) : 'Menunggu' }}
+                        {{ $invoice ? strtoupper($invoice->payment_status) : ($isPaidRealisasi ? 'LUNAS (PAID)' : 'Menunggu') }}
                     </div>
                 </div>
             </div>

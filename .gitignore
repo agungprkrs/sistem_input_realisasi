@@ -27,6 +27,38 @@ LAPORAN_*.md
 *.drawio.*
 *.mp4
 *.py
+__pycache__/
 grep.exe.stackdump
 image.png
 /storage/jurnal_referensi/
+
+# Media & Audio
+*.mp3
+*.wav
+
+# Scratch & temporary scripts
+/scratch/
+*.ps1
+
+# Diagram & documentation files
+*.docx
+*.pdf
+DRAFT_*.md
+*.svg
+activity_diagram_*.png
+diagram_alur_*.png
+struktur_organisasi_*.png
+ready_page_*.png
+original_page_*.png
+test_*_page.png
+test_*_output.*
+debug_crop_text.png
+original_struktur*
+word_pdf_crop.png
+svg_pdf_crop.png
+/storage/simbol_activity_diagram/
+/storage/transcript_*
+/storage/modul/
+/storage/modul_dump.txt
+/storage/obrolan_*
+/storage/diagram_manual*

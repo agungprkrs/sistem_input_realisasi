@@ -872,7 +872,7 @@
                     <i class="bi bi-shield-fill-check"></i>
                     <span>256-Bit SSL Encrypted</span>
                 </div>
-                <div>Departemen IT & OCS Operations</div>
+                <div>Departemen IT & ICS Operations</div>
             </div>
         </div>
 

@@ -13,7 +13,7 @@ class CostKontrakController extends Controller
     public function __construct()
     {
         $this->middleware('auth');
-        $this->middleware('role:admin,dmo,osm_service_manager,procurement');
+        $this->middleware('role:admin,dmo,osm_service_manager,osm_qc,procurement');
     }
 
     /**
@@ -71,6 +71,13 @@ class CostKontrakController extends Controller
             ->select('project_id', DB::raw('SUM(prognosa_biaya) as total_prognosa'))
             ->pluck('total_prognosa', 'project_id');
 
+        // Riwayat addendum approved untuk seluruh proyek terpantau
+        $addendumsMap = \App\Models\KontrakAddendum::whereIn('project_id', $allProjects->pluck('project_id'))
+            ->where('status', 'approved')
+            ->orderBy('created_at', 'asc')
+            ->get()
+            ->groupBy('project_id');
+
         // Kalkulasi baris data & status kesehatan
         $projectRows = [];
         $totalPaguAll = 0;
@@ -90,6 +97,39 @@ class CostKontrakController extends Controller
             $prog = (float) ($prognosaSums[$p->project_id] ?? 0);
             $sisa = max(0, $pagu - $real);
             $pct  = $pagu > 0 ? round(($real / $pagu) * 100, 1) : 0;
+
+            // Rincian Addendum Proyek
+            $pAddendums = $addendumsMap[$p->project_id] ?? collect();
+            $addendumCount = $pAddendums->count();
+            $latestAddendum = $pAddendums->last();
+            $totalPerubahanPagu = (float) $pAddendums->sum('nominal_perubahan');
+            $paguAwal = $addendumCount > 0 ? (float) $pAddendums->first()->pagu_sebelumnya : $pagu;
+
+            // Dukungan Catatan Amandemen Riil / Historis (jika belum diinput via modul addendum PDF baru)
+            if ($addendumCount === 0 && !empty(trim((string)$p->amandemen))) {
+                $trimmedAmd = trim((string)$p->amandemen);
+                $cnt = 1;
+                if (preg_match_all('/(addendum|amandemen|amd)\s*(iii|ii|i|[0-9]+)/i', $trimmedAmd, $matches)) {
+                    $lastMatch = strtoupper(end($matches[2]));
+                    if ($lastMatch === 'III' || $lastMatch === '3') $cnt = 3;
+                    elseif ($lastMatch === 'II' || $lastMatch === '2') $cnt = 2;
+                    elseif ($lastMatch === 'IV' || $lastMatch === '4') $cnt = 4;
+                    elseif (is_numeric($lastMatch)) $cnt = (int)$lastMatch;
+                    else $cnt = 1;
+                } elseif (preg_match_all('/-\s*a([1-9])/i', $trimmedAmd, $m2)) {
+                    $cnt = (int) end($m2[1]);
+                }
+                $addendumCount = max(1, $cnt);
+                $paguAwal = $p->original_project_value > 0 ? (float)$p->original_project_value : $pagu;
+                $totalPerubahanPagu = (float)($pagu - $paguAwal);
+                $latestAddendum = (object)[
+                    'addendum_number'   => $trimmedAmd,
+                    'effective_date'    => null,
+                    'created_at'        => null,
+                    'keterangan_alasan' => $trimmedAmd,
+                    'id'                => null,
+                ];
+            }
 
             if ($pct >= 90) {
                 $status = 'critical';
@@ -112,18 +152,27 @@ class CostKontrakController extends Controller
             $totalRealAll += $real;
 
             $projectRows[] = [
-                'project_id'       => $p->project_id,
-                'project_name'     => $p->project_name,
-                'client'           => $p->project_client ?: '-',
-                'service_manager'  => $p->service_manager ?: '-',
-                'tahun'            => $p->tahun,
-                'pagu'             => $pagu,
-                'realisasi'        => $real,
-                'prognosa'         => $prog,
-                'sisa'             => $sisa,
-                'serapan_pct'      => $pct,
-                'status'           => $status,
-                'status_label'     => $statusLabel,
+                'project_id'           => $p->project_id,
+                'project_name'         => $p->project_name,
+                'client'               => $p->project_client ?: '-',
+                'service_manager'      => $p->service_manager ?: '-',
+                'tahun'                => $p->tahun,
+                'pagu'                 => $pagu,
+                'realisasi'            => $real,
+                'prognosa'             => $prog,
+                'sisa'                 => $sisa,
+                'serapan_pct'          => $pct,
+                'status'               => $status,
+                'status_label'         => $statusLabel,
+                'addendum_count'       => $addendumCount,
+                'pagu_awal'            => $paguAwal,
+                'total_perubahan_pagu' => $totalPerubahanPagu,
+                'latest_addendum'      => $latestAddendum ? [
+                    'number'  => $latestAddendum->addendum_number,
+                    'date'    => !empty($latestAddendum->effective_date) ? date('d/m/Y', strtotime($latestAddendum->effective_date)) : (!empty($latestAddendum->created_at) ? date('d/m/Y', strtotime($latestAddendum->created_at)) : '-'),
+                    'alasan'  => $latestAddendum->keterangan_alasan,
+                    'file_id' => $latestAddendum->id,
+                ] : null,
             ];
         }
 

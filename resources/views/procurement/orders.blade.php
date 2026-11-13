@@ -131,7 +131,7 @@
                         <th>Proyek</th>
                         <th>Vendor Penerima</th>
                         <th>Pengadaan / Uraian</th>
-                        <th class="text-end">Nilai Komitmen PO</th>
+                        <th class="text-end">Nilai Pesanan (PO)</th>
                         <th class="text-center">Tgl Terbit</th>
                         <th class="text-center">Termin (TOP) &amp; Jatuh Tempo</th>
                         <th class="text-center">Status PO</th>
@@ -144,10 +144,35 @@
                         <td class="ps-3 text-muted">{{ $orders->firstItem() + $index }}</td>
                         <td>
                             <div class="fw-bold text-primary">{{ $po->po_number }}</div>
+                            @if($po->createdBy)
+                                @php
+                                    $creatorRole = strtoupper($po->createdBy->role ?? 'USER');
+                                    $isDmo = strtolower($po->createdBy->role ?? '') === 'dmo';
+                                    $isProc = strtolower($po->createdBy->role ?? '') === 'procurement';
+                                    $badgeStyle = $isDmo 
+                                        ? 'background-color: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd;' 
+                                        : ($isProc 
+                                            ? 'background-color: #ede9fe; color: #6d28d9; border: 1px solid #ddd6fe;'
+                                            : 'background-color: #f1f5f9; color: #475569; border: 1px solid #cbd5e1;');
+                                @endphp
+                                <div class="mt-1 d-inline-flex align-items-center gap-1 rounded-pill px-2 py-0.5" style="{{ $badgeStyle }} font-size: 0.67rem;" title="Diinput oleh: {{ $po->createdBy->name }} ({{ $creatorRole }})">
+                                    <i class="bi bi-person-badge-fill"></i>
+                                    <strong>{{ $creatorRole }}</strong>
+                                    <span class="text-truncate" style="max-width: 95px;">: {{ $po->createdBy->name }}</span>
+                                </div>
+                            @else
+                                <div class="mt-1">
+                                    <span class="badge bg-light text-muted border" style="font-size: 0.65rem;" title="Diinput oleh Sistem">
+                                        <i class="bi bi-person me-0.5"></i>Sistem
+                                    </span>
+                                </div>
+                            @endif
                             @if($po->contract_file)
-                                <a href="{{ asset('storage/' . $po->contract_file) }}" target="_blank" class="text-decoration-none small text-muted" style="font-size: 0.7rem;">
-                                    <i class="bi bi-paperclip text-danger"></i> Unduh PDF
-                                </a>
+                                <div>
+                                    <a href="{{ asset('storage/' . $po->contract_file) }}" target="_blank" class="text-decoration-none small text-muted d-inline-block mt-1" style="font-size: 0.7rem;">
+                                        <i class="bi bi-paperclip text-danger"></i> Unduh PDF
+                                    </a>
+                                </div>
                             @endif
                         </td>
                         <td>
@@ -170,14 +195,24 @@
                             {{ \Carbon\Carbon::parse($po->order_date)->format('d/m/Y') }}
                         </td>
                         <td class="text-center">
-                            <span class="badge bg-light text-dark border fw-semibold" style="font-size: 0.72rem;">
-                                TOP {{ $po->term_of_payment ?? 30 }} Hari
-                            </span>
-                            @if($po->payment_due_date)
-                                <div class="text-primary small fw-semibold mt-0.5" style="font-size: 0.68rem;">
+                            @if(!empty($po->termin_type))
+                                <span class="badge {{ $po->termin_type === 'MRC' ? 'bg-primary text-white' : 'bg-warning text-dark' }} fw-bold px-2 py-1" style="font-size: 0.72rem;">
+                                    {{ $po->termin_type }}
+                                </span>
+                            @else
+                                <span class="badge bg-light text-dark border fw-semibold" style="font-size: 0.72rem;">
+                                    TOP {{ $po->term_of_payment ?? 30 }} Hari
+                                </span>
+                            @endif
+
+                            @if($po->prognosa_periode)
+                                <div class="text-primary small fw-semibold mt-1" style="font-size: 0.68rem;">
+                                    <i class="bi bi-calendar2-check me-0.5"></i>{{ $po->prognosa_periode }} {{ $po->prognosa_tahun }}
+                                </div>
+                            @elseif($po->payment_due_date)
+                                <div class="text-muted small mt-1" style="font-size: 0.68rem;">
                                     <i class="bi bi-clock-history me-0.5"></i>{{ \Carbon\Carbon::parse($po->payment_due_date)->format('d/m/Y') }}
                                 </div>
-                                <div class="text-muted" style="font-size: 0.65rem;">Prognosa: {{ $po->prognosa_periode }} {{ $po->prognosa_tahun }}</div>
                             @endif
                         </td>
                         <td class="text-center">
@@ -195,7 +230,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="9" class="text-center py-5 text-muted">
+                        <td colspan="10" class="text-center py-5 text-muted">
                             <i class="bi bi-file-earmark-x fs-2 text-muted mb-2 d-block"></i>
                             Tidak ada data Surat Pesanan (PO) yang ditemukan.
                         </td>
@@ -214,117 +249,351 @@
     </div>
 </div>
 
-<!-- Modal Terbitkan PO Baru -->
+<!-- Style khusus agar Modal PO dapat di-scroll dengan sempurna dan header/footer tetap fixed -->
+<style>
+#modalCreatePO.modal {
+    padding-left: 0 !important;
+}
+#modalCreatePO .modal-dialog {
+    max-height: 90vh;
+    margin: 1.5rem auto;
+}
+#modalCreatePO .modal-content {
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+#modalCreatePO form#formCreatePO {
+    display: flex;
+    flex-direction: column;
+    max-height: 90vh;
+    height: 100%;
+    overflow: hidden;
+    margin-bottom: 0;
+}
+#modalCreatePO .modal-body {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    max-height: calc(90vh - 135px) !important;
+    flex: 1 1 auto;
+    padding-right: 1.25rem;
+}
+#modalCreatePO .modal-body::-webkit-scrollbar {
+    width: 8px;
+}
+#modalCreatePO .modal-body::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 4px;
+}
+#modalCreatePO .modal-body::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+}
+#modalCreatePO .modal-body::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+.pengadaan-item-card {
+    border-left: 4px solid #ffc107 !important;
+    transition: all 0.2s ease-in-out;
+}
+</style>
+
+<!-- Modal Terbitkan PO Baru (Mendukung Single & Multiple Pengadaan Sekaligus) -->
 <div class="modal fade" id="modalCreatePO" tabindex="-1" aria-labelledby="modalCreatePOLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content border-0 shadow">
-            <form action="{{ route('procurement.orders.store') }}" method="POST" enctype="multipart/form-data">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <form action="{{ route('procurement.orders.store') }}" method="POST" enctype="multipart/form-data" id="formCreatePO">
                 @csrf
-                <div class="modal-header bg-light py-3">
-                    <h5 class="modal-title fw-bold text-dark" id="modalCreatePOLabel">
-                        <i class="bi bi-plus-circle-fill text-primary me-2"></i>Penerbitan Surat Pesanan (PO / SPK) Baru
-                    </h5>
+                <div class="modal-header bg-light py-3 px-4 border-bottom flex-shrink-0">
+                    <div>
+                        <h5 class="modal-title fw-bold text-dark mb-1" id="modalCreatePOLabel">
+                            <i class="bi bi-cart-plus-fill text-primary me-2"></i>Penerbitan Surat Pesanan (PO / SPK) Baru
+                        </h5>
+                        <small class="text-muted">Input pengadaan sekaligus untuk proyek terkait dengan spesifikasi Termin (OTC / MRC) pada tiap pengadaan.</small>
+                    </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
+
                 <div class="modal-body p-4">
-                    <div class="row g-3">
-                        <!-- Nomor PO -->
-                        <div class="col-md-6">
-                            <label class="form-label small fw-bold text-dark">Nomor PO / SPK Pengadaan <span class="text-danger">*</span></label>
-                            <input type="text" name="po_number" class="form-control form-control-sm" placeholder="Masukkan Nomor PO Resmi (Contoh: PO/2026/09/PROC-001)" value="{{ old('po_number') }}" required>
-                        </div>
-
-                        <!-- Proyek -->
-                        <div class="col-md-6">
-                            <label class="form-label small fw-bold text-dark">Proyek Terkait <span class="text-danger">*</span></label>
-                            <select name="project_id" class="form-select form-select-sm" required>
-                                <option value="">-- Pilih Proyek --</option>
-                                @foreach($projects as $p)
-                                    <option value="{{ $p->project_id }}" {{ old('project_id') == $p->project_id ? 'selected' : '' }}>
-                                        {{ $p->project_id }} - {{ Str::limit($p->project_name, 35) }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <!-- Vendor -->
-                        <div class="col-md-6">
-                            <label class="form-label small fw-bold text-dark">Nama Rekanan / Vendor <span class="text-danger">*</span></label>
-                            <input list="vendorListOptions" name="vendor_name" class="form-control form-control-sm" placeholder="Ketik atau pilih vendor..." value="{{ old('vendor_name') }}" required>
-                            <datalist id="vendorListOptions">
-                                @foreach($vendors as $v)
-                                    <option value="{{ $v }}">
-                                @endforeach
-                            </datalist>
-                        </div>
-
-                        <!-- Nilai Komitmen PO -->
-                        <div class="col-md-6">
-                            <label class="form-label small fw-bold text-dark">Nilai Komitmen PO (Rp) <span class="text-danger">*</span></label>
-                            <input type="number" step="any" name="po_amount" class="form-control form-control-sm" placeholder="Contoh: 75000000" value="{{ old('po_amount') }}" required min="0">
-                        </div>
-
-                        <!-- Judul Pengadaan -->
-                        <div class="col-12">
-                            <label class="form-label small fw-bold text-dark">Judul / Perihal Pengadaan <span class="text-danger">*</span></label>
-                            <input type="text" name="po_title" class="form-control form-control-sm" placeholder="Contoh: Pengadaan Hardware Switch dan Fiber Optic Ruang Server" value="{{ old('po_title') }}" required>
-                        </div>
-
-                        <!-- Tanggal Order & Deadline -->
-                        <div class="col-md-6">
-                            <label class="form-label small fw-bold text-dark">Tanggal Terbit Order <span class="text-danger">*</span></label>
-                            <input type="date" name="order_date" id="poOrderDateInput" class="form-control form-control-sm" value="{{ old('order_date', date('Y-m-d')) }}" required>
-                        </div>
-
-                        <!-- Termin Pembayaran (TOP) -->
-                        <div class="col-md-6">
-                            <label class="form-label small fw-bold text-dark">Termin Pembayaran / TOP (Hari) <span class="text-danger">*</span></label>
-                            <div class="input-group input-group-sm">
-                                <input type="number" id="poTopInput" name="term_of_payment" class="form-control" placeholder="Contoh: 120" value="{{ old('term_of_payment', 30) }}" required min="1" max="365">
-                                <span class="input-group-text bg-light">Hari</span>
+                    <!-- 1. Header Informasi Proyek Terkait & Penginput -->
+                    <div class="card border-0 bg-light rounded-3 p-3 mb-4">
+                        <div class="row g-3">
+                            <!-- Proyek Terkait -->
+                            <div class="col-md-5">
+                                <label class="form-label small fw-bold text-dark">
+                                    <i class="bi bi-building me-1 text-primary"></i>Proyek Terkait <span class="text-danger">*</span>
+                                </label>
+                                <select name="project_id" id="modalProjectId" class="form-select form-select-sm rounded-3" required>
+                                    <option value="">-- Pilih Proyek Terkait --</option>
+                                    @foreach($projects as $p)
+                                        <option value="{{ $p->project_id }}" {{ old('project_id') == $p->project_id ? 'selected' : '' }}>
+                                            {{ $p->project_id }} - {{ Str::limit($p->project_name, 50) }}
+                                        </option>
+                                    @endforeach
+                                </select>
                             </div>
-                            <div class="d-flex gap-1 mt-1">
-                                <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-1.5" style="font-size: 0.68rem;" onclick="setTop(30)">30 Hari</button>
-                                <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-1.5" style="font-size: 0.68rem;" onclick="setTop(60)">60 Hari</button>
-                                <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-1.5" style="font-size: 0.68rem;" onclick="setTop(90)">90 Hari</button>
-                                <button type="button" class="btn btn-xs btn-outline-primary py-0 px-1.5 fw-bold" style="font-size: 0.68rem;" onclick="setTop(120)">120 Hari</button>
-                            </div>
-                        </div>
 
-                        <!-- Live Preview Kalkulator TOP & Prognosa -->
-                        <div class="col-12">
-                            <div class="p-2.5 rounded-3 bg-primary bg-opacity-10 border border-primary border-opacity-25 text-primary small d-flex flex-wrap align-items-center justify-content-between gap-2">
-                                <div>
-                                    <i class="bi bi-calculator me-1"></i><strong>Kalkulator Prognosa Jatuh Tempo:</strong>
-                                    <span id="topPreviewText" class="text-dark ms-1">Menghitung perkiraan...</span>
+                            <!-- Diinput Oleh (Locked / Read-Only Sesuai Akun Login Aktif) -->
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold text-dark d-flex justify-content-between align-items-center">
+                                    <span><i class="bi bi-person-badge-fill me-1 text-success"></i>Diinput Oleh</span>
+                                    <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25" style="font-size: 0.65rem;">
+                                        <i class="bi bi-lock-fill me-0.5"></i>Terkunci
+                                    </span>
+                                </label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text bg-white border-end-0 text-muted">
+                                        <i class="bi bi-person-circle"></i>
+                                    </span>
+                                    <input type="text" class="form-control form-control-sm bg-white border-start-0 text-dark fw-bold" 
+                                           value="{{ auth()->user()->name }} ({{ strtoupper(auth()->user()->role) }})" 
+                                           readonly disabled style="cursor: not-allowed; background-color: #f1f5f9 !important;">
                                 </div>
-                                <span class="badge bg-primary text-white py-1 px-2" id="topBadgeMonth">Sinkron ke Prognosa</span>
+                                <small class="text-muted" style="font-size: 0.68rem;"><i class="bi bi-shield-check text-success me-1"></i>Sesuai login (tidak bisa diubah).</small>
+                            </div>
+
+                            <!-- Upload Dokumen PDF -->
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold text-dark">
+                                    <i class="bi bi-file-earmark-pdf me-1 text-danger"></i>Upload Dokumen Kontrak / SPK Fisik (PDF)
+                                </label>
+                                <input type="file" name="contract_file" class="form-control form-control-sm rounded-3" accept=".pdf">
+                                <small class="text-muted" style="font-size: 0.68rem;">Maksimal 10 MB (Format PDF opsional).</small>
+                            </div>
+
+                            <!-- Spesifikasi Detail / Catatan Umum -->
+                            <div class="col-12">
+                                <label class="form-label small fw-bold text-dark">Spesifikasi Detail / Catatan Pengadaan (Opsional)</label>
+                                <input type="text" name="notes" class="form-control form-control-sm rounded-3" placeholder="Contoh: Pengadaan perangkat jaringan & instalasi server untuk kebutuhan proyek...">
                             </div>
                         </div>
+                    </div>
 
-                        <div class="col-md-12">
-                            <label class="form-label small fw-bold text-dark">Target Waktu Pengiriman / Selesai (Opsional)</label>
-                            <input type="date" name="delivery_deadline" class="form-control form-control-sm" value="{{ old('delivery_deadline') }}">
+                    <!-- 2. Dynamic Multiple Pengadaan Items Container -->
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <h6 class="fw-bold text-dark mb-0">
+                                <i class="bi bi-box-seam-fill text-primary me-2"></i>Rincian Pengadaan / Surat Pesanan
+                            </h6>
+                            <small class="text-muted">Tiap pengadaan memiliki termin (OTC / MRC), vendor, dan perihal masing-masing.</small>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <div id="otcNoticeTop" class="d-none align-items-center gap-1.5 text-warning-emphasis bg-warning bg-opacity-10 border border-warning border-opacity-25 rounded-3 px-2.5 py-1 small fw-semibold" style="font-size: 0.75rem;">
+                                <i class="bi bi-info-circle-fill text-warning"></i>
+                                <span>Pengadaan OTC bersifat pembayaran tunggal (1 pengadaan).</span>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-3 fw-bold px-3 shadow-sm" id="btnAddPengadaanTop">
+                                <i class="bi bi-plus-circle-fill me-1"></i>Tambah 1 Pengadaan
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="pengadaanItemsContainer" class="d-flex flex-column gap-3">
+                        <!-- Item Pengadaan #1 (Default) -->
+                        <div class="card border rounded-3 p-3 shadow-none pengadaan-item-card" data-index="0" style="background-color: #f8fafc;">
+                            <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge bg-primary px-3 py-1.5 fw-semibold item-badge">Pengadaan #1</span>
+                                    <span class="badge bg-warning text-dark px-2 py-1 item-termin-badge fw-bold" style="font-size: 0.72rem;">OTC</span>
+                                </div>
+                                <button type="button" class="btn btn-xs btn-outline-danger py-0 px-2 btn-remove-item rounded-2" style="font-size: 0.72rem; display: none;">
+                                    <i class="bi bi-trash me-1"></i>Hapus Kolom Ini
+                                </button>
+                            </div>
+
+                            <div class="row g-2">
+                                <!-- Termin Pembayaran (OTC / MRC) -->
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-bold text-dark">
+                                        <i class="bi bi-tags-fill me-1 text-primary"></i>Termin Pembayaran <span class="text-danger">*</span>
+                                    </label>
+                                    <select name="items[0][termin_type]" class="form-select form-select-sm rounded-3 item-termin-type fw-bold text-dark" required>
+                                        <option value="OTC" selected>OTC</option>
+                                        <option value="MRC">MRC</option>
+                                    </select>
+                                </div>
+
+                                <!-- Nomor PO -->
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold text-dark">Nomor PO / SPK Pengadaan <span class="text-danger">*</span></label>
+                                    <input type="text" name="items[0][po_number]" class="form-control form-control-sm rounded-3 item-po-number" placeholder="Contoh: PO/2026/10/PROC-001" value="{{ old('po_number') }}" required>
+                                </div>
+
+                                <!-- Nama Rekanan / Vendor -->
+                                <div class="col-md-5">
+                                    <label class="form-label small fw-semibold text-dark">Nama Rekanan / Vendor <span class="text-danger">*</span></label>
+                                    <input list="vendorListOptions" name="items[0][vendor_name]" class="form-control form-control-sm rounded-3 item-vendor-name" placeholder="Ketik atau pilih vendor..." required>
+                                </div>
+
+                                <!-- Judul / Perihal Pengadaan -->
+                                <div class="col-12">
+                                    <label class="form-label small fw-semibold text-dark">Judul / Perihal Pengadaan <span class="text-danger">*</span></label>
+                                    <input type="text" name="items[0][po_title]" class="form-control form-control-sm rounded-3 item-po-title" placeholder="Contoh: Pengadaan Hardware Switch dan Fiber Optic Ruang Server" required>
+                                </div>
+
+                                <!-- Nilai Pesanan PO (Rp) -->
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold text-dark">Nilai Pesanan PO (Rp) <span class="text-danger">*</span></label>
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text bg-light fw-bold text-secondary">Rp</span>
+                                        <input type="number" step="any" name="items[0][po_amount]" class="form-control rounded-end-3 item-po-amount" placeholder="Contoh: 100000000" min="0" required>
+                                    </div>
+                                </div>
+
+                                <!-- Tanggal Terbit Order -->
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold text-dark">Tanggal Terbit Order <span class="text-danger">*</span></label>
+                                    <input type="date" name="items[0][order_date]" class="form-control form-control-sm rounded-3 item-order-date" value="{{ date('Y-m-d') }}" required>
+                                </div>
+
+                                <!-- Catatan Skema Termin (Sesuai Sketsa User) -->
+                                <div class="col-12 mrc-notes-field" style="display: none;">
+                                    <label class="form-label small fw-semibold text-dark">
+                                        <i class="bi bi-pencil-square me-1 text-primary"></i>Catatan <span class="text-muted fw-normal">(Ini diisi untuk keterangan Termin 1, 2, 3, 4 dst.)</span>
+                                    </label>
+                                    <input type="text" name="items[0][notes]" class="form-control form-control-sm rounded-3 item-po-notes" 
+                                           placeholder="Contoh: Termin 1 (20% DP), Termin 2 (40% UAT), Termin 3 (20%), Termin 4 (20% Pelunasan)">
+                                    <small class="text-muted" style="font-size: 0.68rem;">
+                                        <i class="bi bi-info-circle me-1"></i>Catatan ini menjadi informasi bahwa proyek ini memiliki PO dengan termin pembayaran bertahap.
+                                    </small>
+                                </div>
+
+                                <!-- Bagian Khusus OTC (Single Pembayaran 1 Bulan Target) -->
+                                <div class="col-12 otc-periode-field">
+                                    <label class="form-label small fw-semibold text-dark">
+                                        Periode Bulan &amp; Tahun (Masuk Prognosa) <span class="text-danger">*</span>
+                                    </label>
+                                    <div class="row g-2 align-items-center">
+                                        <div class="col-md-4">
+                                            <select name="items[0][prognosa_periode]" class="form-select form-select-sm rounded-3 item-prognosa-periode">
+                                                @php
+                                                    $allMonths = [
+                                                        'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI',
+                                                        'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'
+                                                    ];
+                                                    $engMonth = strtoupper(date('F'));
+                                                    $curIndoMonth = [
+                                                        'JANUARY' => 'JANUARI', 'FEBRUARY' => 'FEBRUARI', 'MARCH' => 'MARET',
+                                                        'APRIL' => 'APRIL', 'MAY' => 'MEI', 'JUNE' => 'JUNI',
+                                                        'JULY' => 'JULI', 'AUGUST' => 'AGUSTUS', 'SEPTEMBER' => 'SEPTEMBER',
+                                                        'OCTOBER' => 'OKTOBER', 'NOVEMBER' => 'NOVEMBER', 'DECEMBER' => 'DESEMBER'
+                                                    ][$engMonth] ?? 'JANUARI';
+                                                    $cYear = (int) date('Y');
+                                                @endphp
+                                                @foreach($allMonths as $m)
+                                                    <option value="{{ $m }}" {{ $curIndoMonth === $m ? 'selected' : '' }}>{{ $m }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <select name="items[0][prognosa_tahun]" class="form-select form-select-sm rounded-3 item-prognosa-tahun">
+                                                @for($y = $cYear - 1; $y <= $cYear + 4; $y++)
+                                                    <option value="{{ $y }}" {{ $y == $cYear ? 'selected' : '' }}>{{ $y }}</option>
+                                                @endfor
+                                            </select>
+                                        </div>
+                                        <div class="col-md-5">
+                                            <span class="text-muted small" style="font-size: 0.72rem;">
+                                                <i class="bi bi-info-circle me-1 text-warning"></i>Pengadaan OTC bersifat pembayaran tunggal lunas.
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Bagian Khusus MRC: Rincian Periode Pembayaran (Sesuai Sketsa User) -->
+                                <div class="col-12 mrc-schedules-section mt-2" style="display: none;">
+                                    <div class="card border rounded-3 p-3 bg-white shadow-xs">
+                                        <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                                            <div>
+                                                <h6 class="fw-bold text-primary mb-0" style="font-size: 0.85rem;">
+                                                    <i class="bi bi-calendar3-range-fill me-1.5"></i>Rincian Periode Pembayaran (Masuk ke Prognosa)
+                                                </h6>
+                                                <small class="text-muted" style="font-size: 0.7rem;">Pecahan nominal bulanan dan periode (Bulan &amp; Tahun tanpa tanggal) yang dialokasikan ke Prognosa.</small>
+                                            </div>
+                                            <button type="button" class="btn btn-xs btn-outline-primary fw-bold px-2.5 py-1 rounded-2 btn-add-sched-row">
+                                                <i class="bi bi-plus-circle-fill me-1"></i>Periode Pembayaran
+                                            </button>
+                                        </div>
+
+                                        <!-- Container Baris Periode Pembayaran -->
+                                        <div class="schedules-list d-flex flex-column gap-2 mb-2">
+                                            <!-- Periode #1 (Default) -->
+                                            <div class="schedule-item-row p-2 rounded-2 border bg-light d-flex align-items-center gap-2" data-sched-idx="0">
+                                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-1.5 px-2 fw-bold sched-index-badge" style="font-size: 0.72rem; min-width: 80px;">
+                                                    Periode #1
+                                                </span>
+                                                <div class="flex-grow-1" style="min-width: 150px;">
+                                                    <div class="input-group input-group-sm">
+                                                        <span class="input-group-text bg-white fw-bold text-muted" style="font-size: 0.72rem;">Rp</span>
+                                                        <input type="number" step="any" min="0" name="items[0][schedules][0][nominal]" class="form-control form-control-sm sched-nominal-input" placeholder="Nominal Bulanan (Contoh: 20000000)">
+                                                    </div>
+                                                </div>
+                                                <div style="min-width: 125px;">
+                                                    <select name="items[0][schedules][0][prognosa_periode]" class="form-select form-select-sm sched-bulan-select">
+                                                        @foreach($allMonths as $m)
+                                                            <option value="{{ $m }}" {{ $curIndoMonth === $m ? 'selected' : '' }}>{{ $m }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                                <div style="min-width: 95px;">
+                                                    <select name="items[0][schedules][0][prognosa_tahun]" class="form-select form-select-sm sched-tahun-select">
+                                                        @for($y = $cYear - 1; $y <= $cYear + 4; $y++)
+                                                            <option value="{{ $y }}" {{ $y == $cYear ? 'selected' : '' }}>{{ $y }}</option>
+                                                        @endfor
+                                                    </select>
+                                                </div>
+                                                <button type="button" class="btn btn-xs btn-outline-danger p-1 rounded-2 btn-remove-sched-row" title="Hapus periode ini" style="display: none;">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <!-- Bottom Add Button & Live Counter -->
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center pt-2 border-top gap-2">
+                                            <button type="button" class="btn btn-xs btn-outline-primary fw-bold px-2.5 py-1 rounded-2 btn-add-sched-row-bottom">
+                                                <i class="bi bi-plus-lg me-1"></i>Periode Pembayaran
+                                            </button>
+                                            <div class="d-flex align-items-center gap-2 small">
+                                                <span class="text-muted" style="font-size: 0.72rem;">Total Terjadwal:</span>
+                                                <strong class="sched-total-text text-primary" style="font-size: 0.78rem;">Rp 0</strong>
+                                                <span class="badge sched-balance-badge bg-secondary-subtle text-secondary" style="font-size: 0.7rem;">Sisa: Rp 0</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. Bottom Actions & Live Summary -->
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 pt-3 border-top gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <div id="otcNoticeBottom" class="d-none align-items-center gap-1.5 text-warning-emphasis bg-warning bg-opacity-10 border border-warning border-opacity-25 rounded-3 px-2.5 py-1 small fw-semibold" style="font-size: 0.75rem;">
+                                <i class="bi bi-info-circle-fill text-warning"></i>
+                                <span>Pengadaan OTC bersifat sekali bayar (1 pengadaan). Pilih <strong>MRC</strong> untuk pengadaan berkala.</span>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-3 fw-bold px-3 shadow-none" id="btnAddPengadaanBottom">
+                                <i class="bi bi-plus-lg me-1"></i>Tambah 1 Pengadaan
+                            </button>
                         </div>
 
-                        <!-- File Dokumen Kontrak PDF -->
-                        <div class="col-12">
-                            <label class="form-label small fw-bold text-dark">Upload Dokumen Kontrak / SPK Fisik (PDF)</label>
-                            <input type="file" name="contract_file" class="form-control form-control-sm" accept=".pdf">
-                            <span class="text-muted" style="font-size: 0.7rem;">Maksimal ukuran file: 10 MB (Format PDF).</span>
-                        </div>
-
-                        <!-- Uraian Spesifikasi / Catatan -->
-                        <div class="col-12">
-                            <label class="form-label small fw-bold text-dark">Spesifikasi Detail / Catatan Pengadaan</label>
-                            <textarea name="description" class="form-control form-control-sm" rows="3" placeholder="Rincian item barang/jasa, terms of delivery, dsb...">{{ old('description') }}</textarea>
+                        <div class="d-flex align-items-center gap-3 bg-light rounded-3 px-3 py-2 border">
+                            <div class="text-muted small">
+                                Total Pengadaan: <strong class="text-dark" id="summaryCount">1</strong>
+                            </div>
+                            <div class="vr"></div>
+                            <div class="small">
+                                Total Akumulasi Nilai: <strong class="text-success fs-6 ms-1" id="summaryAmount">Rp 0</strong>
+                            </div>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2">
-                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-sm btn-primary">
-                        <i class="bi bi-save me-1"></i> Simpan &amp; Terbitkan PO
+
+                <div class="modal-footer bg-light py-2 px-4 border-top flex-shrink-0">
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-3 px-3" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-sm btn-primary rounded-3 fw-bold px-4 shadow-sm" id="btnSubmitPO">
+                        <i class="bi bi-check2-circle me-1"></i> Simpan &amp; Terbitkan Seluruh PO
                     </button>
                 </div>
             </form>
@@ -335,56 +604,629 @@
 
 @push('scripts')
 <script>
-    function setTop(days) {
-        const topInput = document.getElementById('poTopInput');
-        if (topInput) {
-            topInput.value = days;
-            updateTopPreview();
+(function() {
+    const container = document.getElementById('pengadaanItemsContainer');
+    const btnAddTop = document.getElementById('btnAddPengadaanTop');
+    const btnAddBottom = document.getElementById('btnAddPengadaanBottom');
+    const summaryCountEl = document.getElementById('summaryCount');
+    const summaryAmountEl = document.getElementById('summaryAmount');
+
+    if (!container) return;
+
+    const allMonthsList = [
+        'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI',
+        'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'
+    ];
+    const currentYearNum = new Date().getFullYear();
+    const yearsList = [];
+    for (let y = currentYearNum - 1; y <= currentYearNum + 4; y++) {
+        yearsList.push(y);
+    }
+
+    // Helper Format Rupiah
+    function formatRupiah(val) {
+        return new Intl.NumberFormat('id-ID', {
+            style: 'currency',
+            currency: 'IDR',
+            maximumFractionDigits: 0
+        }).format(val || 0);
+    }
+
+    function getMonthOptionsHtml(selectedMonth) {
+        return allMonthsList.map(m => `<option value="${m}" ${m === selectedMonth ? 'selected' : ''}>${m}</option>`).join('');
+    }
+
+    function getYearOptionsHtml(selectedYear) {
+        return yearsList.map(y => `<option value="${y}" ${parseInt(y, 10) === parseInt(selectedYear, 10) ? 'selected' : ''}>${y}</option>`).join('');
+    }
+
+    // Update Live Total Calculation across cards
+    function updateSummary() {
+        const rows = container.querySelectorAll('.pengadaan-item-card');
+        let total = 0;
+        rows.forEach(row => {
+            const amountInput = row.querySelector('.item-po-amount');
+            if (amountInput) {
+                total += parseFloat(amountInput.value) || 0;
+            }
+        });
+
+        if (summaryCountEl) {
+            summaryCountEl.textContent = rows.length + ' Pengadaan';
+        }
+        if (summaryAmountEl) {
+            summaryAmountEl.textContent = formatRupiah(total);
+        }
+
+        // Show/hide remove buttons: hide if only 1 row
+        rows.forEach(row => {
+            const removeBtn = row.querySelector('.btn-remove-item');
+            if (removeBtn) {
+                removeBtn.style.display = rows.length > 1 ? 'inline-block' : 'none';
+            }
+        });
+    }
+
+    // Update Kalkulator Balance Schedule pada sebuah Card MRC
+    function updateCardScheduleBalance(card) {
+        if (!card) return;
+        const poAmountInput = card.querySelector('.item-po-amount');
+        const poAmount = parseFloat(poAmountInput ? poAmountInput.value : 0) || 0;
+
+        const schedRows = card.querySelectorAll('.schedule-item-row');
+        let totalSched = 0;
+        schedRows.forEach(sr => {
+            const nomInput = sr.querySelector('.sched-nominal-input');
+            if (nomInput) {
+                totalSched += parseFloat(nomInput.value) || 0;
+            }
+        });
+
+        const totalDisplay = card.querySelector('.sched-total-text');
+        const balanceBadge = card.querySelector('.sched-balance-badge');
+
+        if (totalDisplay) {
+            totalDisplay.textContent = formatRupiah(totalSched);
+        }
+
+        if (balanceBadge) {
+            const diff = poAmount - totalSched;
+            if (poAmount > 0 && Math.abs(diff) < 1) {
+                balanceBadge.className = 'badge sched-balance-badge bg-success-subtle text-success border border-success-subtle px-2 py-1 fw-bold';
+                balanceBadge.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Pas 100% (Sesuai PO)';
+            } else if (diff > 0) {
+                balanceBadge.className = 'badge sched-balance-badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 fw-bold';
+                balanceBadge.innerHTML = `<i class="bi bi-exclamation-circle-fill me-1"></i>Belum dialokasikan: ${formatRupiah(diff)}`;
+            } else if (diff < 0) {
+                balanceBadge.className = 'badge sched-balance-badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 fw-bold';
+                balanceBadge.innerHTML = `<i class="bi bi-x-circle-fill me-1"></i>Melebihi Nilai PO: +${formatRupiah(-diff)}`;
+            } else {
+                balanceBadge.className = 'badge sched-balance-badge bg-secondary-subtle text-secondary px-2 py-1';
+                balanceBadge.textContent = 'Sisa: Rp 0';
+            }
         }
     }
 
-    function updateTopPreview() {
-        const orderDateInput = document.getElementById('poOrderDateInput');
-        const topInput = document.getElementById('poTopInput');
-        const previewText = document.getElementById('topPreviewText');
-        const badgeMonth = document.getElementById('topBadgeMonth');
+    // Refresh penomoran dan name attributes pada schedule rows di dalam card
+    function refreshCardScheduleIndexes(card) {
+        if (!card) return;
+        const cardIdx = card.dataset.index || 0;
+        const schedRows = card.querySelectorAll('.schedule-item-row');
 
-        if (!orderDateInput || !topInput || !orderDateInput.value) return;
+        schedRows.forEach((sr, sIdx) => {
+            sr.dataset.schedIdx = sIdx;
+            const badge = sr.querySelector('.sched-index-badge');
+            if (badge) badge.textContent = `Periode #${sIdx + 1}`;
 
-        const parts = orderDateInput.value.split('-');
-        if (parts.length !== 3) return;
+            const nomInput = sr.querySelector('.sched-nominal-input');
+            if (nomInput) nomInput.name = `items[${cardIdx}][schedules][${sIdx}][nominal]`;
 
-        const orderDate = new Date(parts[0], parts[1] - 1, parts[2]);
-        const topDays = parseInt(topInput.value) || 30;
+            const bulSelect = sr.querySelector('.sched-bulan-select');
+            if (bulSelect) bulSelect.name = `items[${cardIdx}][schedules][${sIdx}][prognosa_periode]`;
 
-        const dueDate = new Date(orderDate);
-        dueDate.setDate(dueDate.getDate() + topDays);
+            const thnSelect = sr.querySelector('.sched-tahun-select');
+            if (thnSelect) thnSelect.name = `items[${cardIdx}][schedules][${sIdx}][prognosa_tahun]`;
 
-        const monthNames = [
-            "Januari", "Februari", "Maret", "April", "Mei", "Juni",
-            "Juli", "Agustus", "September", "Oktober", "November", "Desember"
-        ];
+            const delBtn = sr.querySelector('.btn-remove-sched-row');
+            if (delBtn) {
+                delBtn.style.display = schedRows.length > 1 ? 'inline-block' : 'none';
+            }
+        });
 
-        const day = String(dueDate.getDate()).padStart(2, '0');
-        const month = monthNames[dueDate.getMonth()];
-        const year = dueDate.getFullYear();
+        updateCardScheduleBalance(card);
+    }
 
-        if (previewText) {
-            previewText.innerHTML = `Estimasi Jatuh Tempo: <strong>${day} ${month} ${year}</strong> (TOP ${topDays} hari kalender)`;
+    // Tambah 1 baris periode pembayaran baru pada card
+    function addScheduleRowToCard(card) {
+        if (!card) return;
+        const cardIdx = card.dataset.index || 0;
+        const listContainer = card.querySelector('.schedules-list');
+        if (!listContainer) return;
+
+        const schedRows = listContainer.querySelectorAll('.schedule-item-row');
+        const nextIndex = schedRows.length;
+
+        // Tentukan default bulan & tahun berikutnya
+        let nextMonth = allMonthsList[new Date().getMonth()];
+        let nextYear = currentYearNum;
+
+        if (schedRows.length > 0) {
+            const lastRow = schedRows[schedRows.length - 1];
+            const lastMonthVal = lastRow.querySelector('.sched-bulan-select')?.value || nextMonth;
+            const lastYearVal = parseInt(lastRow.querySelector('.sched-tahun-select')?.value || nextYear, 10);
+            const lastMonthIdx = allMonthsList.indexOf(lastMonthVal);
+            if (lastMonthIdx !== -1) {
+                const advancedMonthIdx = lastMonthIdx + 1;
+                if (advancedMonthIdx >= 12) {
+                    nextMonth = allMonthsList[advancedMonthIdx % 12];
+                    nextYear = lastYearVal + 1;
+                } else {
+                    nextMonth = allMonthsList[advancedMonthIdx];
+                    nextYear = lastYearVal;
+                }
+            }
         }
-        if (badgeMonth) {
-            badgeMonth.innerText = `Masuk Prognosa: ${month.toUpperCase()} ${year}`;
+
+        const newRowHtml = `
+            <div class="schedule-item-row p-2 rounded-2 border bg-light d-flex align-items-center gap-2 animate__animated animate__fadeIn" data-sched-idx="${nextIndex}">
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-1.5 px-2 fw-bold sched-index-badge" style="font-size: 0.72rem; min-width: 80px;">
+                    Periode #${nextIndex + 1}
+                </span>
+                <div class="flex-grow-1" style="min-width: 150px;">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white fw-bold text-muted" style="font-size: 0.72rem;">Rp</span>
+                        <input type="number" step="any" min="0" name="items[${cardIdx}][schedules][${nextIndex}][nominal]" class="form-control form-control-sm sched-nominal-input" placeholder="Nominal Bulanan">
+                    </div>
+                </div>
+                <div style="min-width: 125px;">
+                    <select name="items[${cardIdx}][schedules][${nextIndex}][prognosa_periode]" class="form-select form-select-sm sched-bulan-select">
+                        ${getMonthOptionsHtml(nextMonth)}
+                    </select>
+                </div>
+                <div style="min-width: 95px;">
+                    <select name="items[${cardIdx}][schedules][${nextIndex}][prognosa_tahun]" class="form-select form-select-sm sched-tahun-select">
+                        ${getYearOptionsHtml(nextYear)}
+                    </select>
+                </div>
+                <button type="button" class="btn btn-xs btn-outline-danger p-1 rounded-2 btn-remove-sched-row" title="Hapus periode ini">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </div>
+        `;
+
+        listContainer.insertAdjacentHTML('beforeend', newRowHtml);
+        const addedRow = listContainer.lastElementChild;
+        attachScheduleRowEvents(addedRow, card);
+        refreshCardScheduleIndexes(card);
+
+        // Autofocus nominal input
+        setTimeout(() => {
+            const nomInput = addedRow.querySelector('.sched-nominal-input');
+            if (nomInput) nomInput.focus();
+        }, 50);
+    }
+
+    function attachScheduleRowEvents(row, card) {
+        if (!row) return;
+
+        const nomInput = row.querySelector('.sched-nominal-input');
+        if (nomInput) {
+            nomInput.addEventListener('input', () => updateCardScheduleBalance(card));
+        }
+
+        const delBtn = row.querySelector('.btn-remove-sched-row');
+        if (delBtn) {
+            delBtn.addEventListener('click', function(e) {
+                if (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                const allScheds = card.querySelectorAll('.schedule-item-row');
+                if (allScheds.length > 1) {
+                    row.remove();
+                    refreshCardScheduleIndexes(card);
+                }
+            });
         }
     }
 
-    document.addEventListener('DOMContentLoaded', function() {
-        const orderDateInput = document.getElementById('poOrderDateInput');
-        const topInput = document.getElementById('poTopInput');
+    // Refresh row numbering for all cards
+    function refreshRowNumbers() {
+        const rows = container.querySelectorAll('.pengadaan-item-card');
+        rows.forEach((row, idx) => {
+            row.dataset.index = idx;
+            const badge = row.querySelector('.item-badge');
+            if (badge) badge.textContent = 'Pengadaan #' + (idx + 1);
 
-        if (orderDateInput) orderDateInput.addEventListener('change', updateTopPreview);
-        if (topInput) topInput.addEventListener('input', updateTopPreview);
+            // Update input names for indexed array submission
+            row.querySelectorAll('input, select').forEach(field => {
+                if (field.name && field.name.includes('items[')) {
+                    field.name = field.name.replace(/items\[\d+\]/, `items[${idx}]`);
+                }
+            });
 
-        updateTopPreview();
-    });
+            refreshCardScheduleIndexes(row);
+        });
+        updateSummary();
+    }
+
+    // Toggle tombol Tambah Pengadaan berdasarkan Termin (OTC = Tunggal/Locked, MRC = Multi/Allowed)
+    function syncAddButtonState() {
+        const allCards = container.querySelectorAll('.pengadaan-item-card');
+        const firstTermin = allCards[0]?.querySelector('.item-termin-type')?.value || 'OTC';
+        const isOtc = (firstTermin === 'OTC');
+
+        const noticeTop = document.getElementById('otcNoticeTop');
+        const noticeBottom = document.getElementById('otcNoticeBottom');
+
+        if (isOtc) {
+            if (btnAddTop) btnAddTop.style.setProperty('display', 'none', 'important');
+            if (btnAddBottom) btnAddBottom.style.setProperty('display', 'none', 'important');
+            if (noticeTop) {
+                noticeTop.classList.remove('d-none');
+                noticeTop.classList.add('d-inline-flex');
+            }
+            if (noticeBottom) {
+                noticeBottom.classList.remove('d-none');
+                noticeBottom.classList.add('d-inline-flex');
+            }
+        } else {
+            if (btnAddTop) btnAddTop.style.setProperty('display', 'inline-flex', 'important');
+            if (btnAddBottom) btnAddBottom.style.setProperty('display', 'inline-flex', 'important');
+            if (noticeTop) {
+                noticeTop.classList.add('d-none');
+                noticeTop.classList.remove('d-inline-flex');
+            }
+            if (noticeBottom) {
+                noticeBottom.classList.add('d-none');
+                noticeBottom.classList.remove('d-inline-flex');
+            }
+        }
+    }
+
+    // Add exactly ONE new pengadaan item per click
+    let isAdding = false;
+    function addNewPengadaanItem(e) {
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        const allCards = container.querySelectorAll('.pengadaan-item-card');
+        const firstTermin = allCards[0]?.querySelector('.item-termin-type')?.value || 'OTC';
+        if (firstTermin === 'OTC') {
+            syncAddButtonState();
+            return;
+        }
+
+        if (isAdding) return;
+        isAdding = true;
+        setTimeout(() => { isAdding = false; }, 350);
+
+        const newIndex = allCards.length;
+        const currentDate = new Date().toISOString().split('T')[0];
+
+        // Suggest next PO number based on first row if filled
+        let suggestedPoNumber = '';
+        const firstPo = container.querySelector('.item-po-number');
+        if (firstPo && firstPo.value.trim()) {
+            const base = firstPo.value.trim();
+            const match = base.match(/^(.*?)(\d+)$/);
+            if (match) {
+                const prefix = match[1];
+                const num = parseInt(match[2], 10) + newIndex;
+                suggestedPoNumber = prefix + String(num).padStart(match[2].length, '0');
+            }
+        }
+
+        const curMonthIdx = new Date().getMonth();
+        const defMonth = allMonthsList[curMonthIdx];
+        const defYear = currentYearNum;
+
+        const cardHtml = `
+            <div class="card border rounded-3 p-3 shadow-none pengadaan-item-card animate__animated animate__fadeIn" data-index="${newIndex}" style="background-color: #f8fafc; border-left: 4px solid #0d6efd !important;">
+                <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-primary px-3 py-1.5 fw-semibold item-badge">Pengadaan #${newIndex + 1}</span>
+                        <span class="badge bg-primary text-white px-2 py-1 item-termin-badge fw-bold" style="font-size: 0.72rem;">MRC</span>
+                    </div>
+                    <button type="button" class="btn btn-xs btn-outline-danger py-0 px-2 btn-remove-item rounded-2" style="font-size: 0.72rem;">
+                        <i class="bi bi-trash me-1"></i>Hapus Kolom Ini
+                    </button>
+                </div>
+
+                <div class="row g-2">
+                    <!-- Termin Pembayaran (OTC / MRC) -->
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold text-dark">
+                            <i class="bi bi-tags-fill me-1 text-primary"></i>Termin Pembayaran <span class="text-danger">*</span>
+                        </label>
+                        <select name="items[${newIndex}][termin_type]" class="form-select form-select-sm rounded-3 item-termin-type fw-bold text-dark" required>
+                            <option value="MRC" selected>MRC</option>
+                            <option value="OTC">OTC</option>
+                        </select>
+                    </div>
+
+                    <!-- Nomor PO -->
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-dark">Nomor PO / SPK Pengadaan <span class="text-danger">*</span></label>
+                        <input type="text" name="items[${newIndex}][po_number]" class="form-control form-control-sm rounded-3 item-po-number" placeholder="Contoh: PO/2026/10/PROC-00${newIndex + 1}" value="${suggestedPoNumber}" required>
+                    </div>
+
+                    <!-- Nama Rekanan / Vendor -->
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold text-dark">Nama Rekanan / Vendor <span class="text-danger">*</span></label>
+                        <input list="vendorListOptions" name="items[${newIndex}][vendor_name]" class="form-control form-control-sm rounded-3 item-vendor-name" placeholder="Ketik atau pilih vendor..." required>
+                    </div>
+
+                    <!-- Judul / Perihal Pengadaan -->
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold text-dark">Judul / Perihal Pengadaan <span class="text-danger">*</span></label>
+                        <input type="text" name="items[${newIndex}][po_title]" class="form-control form-control-sm rounded-3 item-po-title" placeholder="Contoh: Pengadaan Hardware Switch dan Fiber Optic Ruang Server" required>
+                    </div>
+
+                    <!-- Nilai Pesanan PO (Rp) -->
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-dark">Nilai Pesanan PO (Rp) <span class="text-danger">*</span></label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-light fw-bold text-secondary">Rp</span>
+                            <input type="number" step="any" name="items[${newIndex}][po_amount]" class="form-control rounded-end-3 item-po-amount" placeholder="Contoh: 100000000" min="0" required>
+                        </div>
+                    </div>
+
+                    <!-- Tanggal Terbit Order -->
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold text-dark">Tanggal Terbit Order <span class="text-danger">*</span></label>
+                        <input type="date" name="items[${newIndex}][order_date]" class="form-control form-control-sm rounded-3 item-order-date" value="${currentDate}" required>
+                    </div>
+
+                    <!-- Catatan Skema Termin (Sesuai Sketsa User) -->
+                    <div class="col-12 mrc-notes-field">
+                        <label class="form-label small fw-semibold text-dark">
+                            <i class="bi bi-pencil-square me-1 text-primary"></i>Catatan <span class="text-muted fw-normal">(Ini diisi untuk keterangan Termin 1, 2, 3, 4 dst.)</span>
+                        </label>
+                        <input type="text" name="items[${newIndex}][notes]" class="form-control form-control-sm rounded-3 item-po-notes" 
+                               placeholder="Contoh: Termin 1 (20% DP), Termin 2 (40% UAT), Termin 3 (20%), Termin 4 (20% Pelunasan)">
+                        <small class="text-muted" style="font-size: 0.68rem;">
+                            <i class="bi bi-info-circle me-1"></i>Catatan ini menjadi informasi bahwa proyek ini memiliki PO dengan termin pembayaran bertahap.
+                        </small>
+                    </div>
+
+                    <!-- Bagian Khusus OTC (Single Pembayaran 1 Bulan Target) -->
+                    <div class="col-12 otc-periode-field" style="display: none;">
+                        <label class="form-label small fw-semibold text-dark">
+                            Periode Bulan &amp; Tahun (Masuk Prognosa) <span class="text-danger">*</span>
+                        </label>
+                        <div class="row g-2 align-items-center">
+                            <div class="col-md-4">
+                                <select name="items[${newIndex}][prognosa_periode]" class="form-select form-select-sm rounded-3 item-prognosa-periode" disabled>
+                                    ${getMonthOptionsHtml(defMonth)}
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <select name="items[${newIndex}][prognosa_tahun]" class="form-select form-select-sm rounded-3 item-prognosa-tahun" disabled>
+                                    ${getYearOptionsHtml(defYear)}
+                                </select>
+                            </div>
+                            <div class="col-md-5">
+                                <span class="text-muted small" style="font-size: 0.72rem;">
+                                    <i class="bi bi-info-circle me-1 text-warning"></i>Pengadaan OTC bersifat pembayaran tunggal lunas.
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bagian Khusus MRC: Rincian Periode Pembayaran (Sesuai Sketsa User) -->
+                    <div class="col-12 mrc-schedules-section mt-2">
+                        <div class="card border rounded-3 p-3 bg-white shadow-xs">
+                            <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                                <div>
+                                    <h6 class="fw-bold text-primary mb-0" style="font-size: 0.85rem;">
+                                        <i class="bi bi-calendar3-range-fill me-1.5"></i>Rincian Periode Pembayaran (Masuk ke Prognosa)
+                                    </h6>
+                                    <small class="text-muted" style="font-size: 0.7rem;">Pecahan nominal bulanan dan periode (Bulan &amp; Tahun tanpa tanggal) yang dialokasikan ke Prognosa.</small>
+                                </div>
+                                <button type="button" class="btn btn-xs btn-outline-primary fw-bold px-2.5 py-1 rounded-2 btn-add-sched-row">
+                                    <i class="bi bi-plus-circle-fill me-1"></i>Periode Pembayaran
+                                </button>
+                            </div>
+
+                            <!-- Container Baris Periode Pembayaran -->
+                            <div class="schedules-list d-flex flex-column gap-2 mb-2">
+                                <div class="schedule-item-row p-2 rounded-2 border bg-light d-flex align-items-center gap-2" data-sched-idx="0">
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-1.5 px-2 fw-bold sched-index-badge" style="font-size: 0.72rem; min-width: 80px;">
+                                        Periode #1
+                                    </span>
+                                    <div class="flex-grow-1" style="min-width: 150px;">
+                                        <div class="input-group input-group-sm">
+                                            <span class="input-group-text bg-white fw-bold text-muted" style="font-size: 0.72rem;">Rp</span>
+                                            <input type="number" step="any" min="0" name="items[${newIndex}][schedules][0][nominal]" class="form-control form-control-sm sched-nominal-input" placeholder="Nominal Bulanan">
+                                        </div>
+                                    </div>
+                                    <div style="min-width: 125px;">
+                                        <select name="items[${newIndex}][schedules][0][prognosa_periode]" class="form-select form-select-sm sched-bulan-select">
+                                            ${getMonthOptionsHtml(defMonth)}
+                                        </select>
+                                    </div>
+                                    <div style="min-width: 95px;">
+                                        <select name="items[${newIndex}][schedules][0][prognosa_tahun]" class="form-select form-select-sm sched-tahun-select">
+                                            ${getYearOptionsHtml(defYear)}
+                                        </select>
+                                    </div>
+                                    <button type="button" class="btn btn-xs btn-outline-danger p-1 rounded-2 btn-remove-sched-row" title="Hapus periode ini" style="display: none;">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Bottom Add Button & Live Counter -->
+                            <div class="d-flex flex-wrap justify-content-between align-items-center pt-2 border-top gap-2">
+                                <button type="button" class="btn btn-xs btn-outline-primary fw-bold px-2.5 py-1 rounded-2 btn-add-sched-row-bottom">
+                                    <i class="bi bi-plus-lg me-1"></i>Periode Pembayaran
+                                </button>
+                                <div class="d-flex align-items-center gap-2 small">
+                                    <span class="text-muted" style="font-size: 0.72rem;">Total Terjadwal:</span>
+                                    <strong class="sched-total-text text-primary" style="font-size: 0.78rem;">Rp 0</strong>
+                                    <span class="badge sched-balance-badge bg-secondary-subtle text-secondary" style="font-size: 0.7rem;">Sisa: Rp 0</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        container.insertAdjacentHTML('beforeend', cardHtml);
+        const newCard = container.lastElementChild;
+        attachRowEvents(newCard);
+        refreshRowNumbers();
+        syncAddButtonState();
+
+        setTimeout(() => {
+            newCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            const inputTarget = newCard.querySelector('.item-po-number');
+            if (inputTarget) inputTarget.focus();
+        }, 60);
+    }
+
+    // Attach listeners to a row card
+    function attachRowEvents(row) {
+        if (!row) return;
+
+        // Remove card button
+        const removeBtn = row.querySelector('.btn-remove-item');
+        if (removeBtn) {
+            removeBtn.addEventListener('click', function(e) {
+                if (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                const allRows = container.querySelectorAll('.pengadaan-item-card');
+                if (allRows.length > 1) {
+                    row.remove();
+                    refreshRowNumbers();
+                    syncAddButtonState();
+                }
+            });
+        }
+
+        // Amount input
+        const amountInput = row.querySelector('.item-po-amount');
+        if (amountInput) {
+            amountInput.addEventListener('input', function() {
+                updateSummary();
+                // Jika baru ada 1 schedule row dan nilainya belum diisi, auto-isi dengan nilai PO
+                const schedRows = row.querySelectorAll('.schedule-item-row');
+                if (schedRows.length === 1) {
+                    const firstNomInput = schedRows[0].querySelector('.sched-nominal-input');
+                    if (firstNomInput && (!firstNomInput.value || parseFloat(firstNomInput.value) === 0)) {
+                        firstNomInput.value = amountInput.value;
+                    }
+                }
+                updateCardScheduleBalance(row);
+            });
+        }
+
+        // Schedule Add Buttons inside Card
+        const btnAddSched = row.querySelector('.btn-add-sched-row');
+        const btnAddSchedBottom = row.querySelector('.btn-add-sched-row-bottom');
+
+        if (btnAddSched) {
+            btnAddSched.addEventListener('click', function(e) {
+                if (e) e.preventDefault();
+                addScheduleRowToCard(row);
+            });
+        }
+        if (btnAddSchedBottom) {
+            btnAddSchedBottom.addEventListener('click', function(e) {
+                if (e) e.preventDefault();
+                addScheduleRowToCard(row);
+            });
+        }
+
+        // Existing schedule rows in card
+        row.querySelectorAll('.schedule-item-row').forEach(sr => attachScheduleRowEvents(sr, row));
+
+        // Termin change listener (OTC / MRC)
+        const terminSelect = row.querySelector('.item-termin-type');
+        const terminBadge = row.querySelector('.item-termin-badge');
+        const otcField = row.querySelector('.otc-periode-field');
+        const mrcNotesField = row.querySelector('.mrc-notes-field');
+        const mrcSchedSection = row.querySelector('.mrc-schedules-section');
+
+        if (terminSelect && terminBadge) {
+            function syncTerminStyle() {
+                const val = terminSelect.value;
+                terminBadge.textContent = val;
+
+                if (val === 'MRC') {
+                    terminBadge.className = 'badge bg-primary text-white px-2 py-1 item-termin-badge fw-bold';
+                    row.style.borderLeft = '4px solid #0d6efd';
+
+                    if (otcField) {
+                        otcField.style.display = 'none';
+                        otcField.querySelectorAll('select').forEach(s => s.disabled = true);
+                    }
+                    if (mrcNotesField) mrcNotesField.style.display = 'block';
+                    if (mrcSchedSection) {
+                        mrcSchedSection.style.display = 'block';
+                        mrcSchedSection.querySelectorAll('input, select').forEach(el => el.disabled = false);
+
+                        // Pastikan ada minimal 1 schedule row
+                        const schedRows = mrcSchedSection.querySelectorAll('.schedule-item-row');
+                        if (schedRows.length === 0) {
+                            addScheduleRowToCard(row);
+                        } else if (schedRows.length === 1 && amountInput && amountInput.value) {
+                            const firstNomInput = schedRows[0].querySelector('.sched-nominal-input');
+                            if (firstNomInput && !firstNomInput.value) {
+                                firstNomInput.value = amountInput.value;
+                            }
+                        }
+                    }
+                    updateCardScheduleBalance(row);
+                } else {
+                    terminBadge.className = 'badge bg-warning text-dark px-2 py-1 item-termin-badge fw-bold';
+                    row.style.borderLeft = '4px solid #ffc107';
+
+                    const allCards = container.querySelectorAll('.pengadaan-item-card');
+                    if (allCards.length > 1) {
+                        alert('Termin OTC (One-Time Charge) bersifat pembayaran tunggal. Hapus pengadaan lainnya terlebih dahulu jika ingin beralih ke termin OTC.');
+                        terminSelect.value = 'MRC';
+                        syncTerminStyle();
+                        return;
+                    }
+
+                    if (otcField) {
+                        otcField.style.display = 'block';
+                        otcField.querySelectorAll('select').forEach(s => s.disabled = false);
+                    }
+                    if (mrcNotesField) mrcNotesField.style.display = 'none';
+                    if (mrcSchedSection) {
+                        mrcSchedSection.style.display = 'none';
+                        mrcSchedSection.querySelectorAll('input, select').forEach(el => el.disabled = true);
+                    }
+                }
+
+                syncAddButtonState();
+            }
+
+            terminSelect.addEventListener('change', syncTerminStyle);
+            syncTerminStyle();
+        }
+    }
+
+    // Initialize existing rows
+    container.querySelectorAll('.pengadaan-item-card').forEach(attachRowEvents);
+
+    // Add buttons
+    if (btnAddTop) btnAddTop.addEventListener('click', addNewPengadaanItem);
+    if (btnAddBottom) btnAddBottom.addEventListener('click', addNewPengadaanItem);
+
+    // Initial state check for OTC / MRC
+    syncAddButtonState();
+
+    // Initial calculation
+    updateSummary();
+})();
 </script>
 @endpush

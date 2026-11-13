@@ -10,8 +10,8 @@ class AuditLogController extends Controller
 {
     public function __construct()
     {
-        // Hanya DMO dan Admin yang bisa melihat audit log
-        $this->middleware('role:dmo,admin');
+        // DMO, Admin, dan QC dapat melihat audit log
+        $this->middleware('role:dmo,admin,osm_qc');
     }
 
     public function index(Request $request)

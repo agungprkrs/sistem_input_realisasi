@@ -251,27 +251,20 @@
                     <div class="row g-3">
                         <div class="col-md-4">
                             <label class="form-label">Item Biaya</label>
-                            <input type="text" class="form-control @error('item_biaya') is-invalid @enderror"
-                                   id="item_biaya" name="item_biaya"
-                                   value="{{ old('item_biaya', $realisasi->item_biaya) }}"
-                                   list="itemBiayaList" style="text-transform:uppercase;">
-                            <datalist id="itemBiayaList">
-                                @foreach($itemBiayaList as $ib)<option value="{{ $ib }}">@endforeach
-                            </datalist>
+                            <select class="form-select @error('item_biaya') is-invalid @enderror"
+                                    id="item_biaya" name="item_biaya">
+                                <option value="">— Pilih Item Biaya —</option>
+                                <option value="PEMBANGUNAN" {{ strtoupper(old('item_biaya', $realisasi->item_biaya)) == 'PEMBANGUNAN' ? 'selected' : '' }}>PEMBANGUNAN</option>
+                                <option value="PEMELIHARAAN" {{ strtoupper(old('item_biaya', $realisasi->item_biaya)) == 'PEMELIHARAAN' ? 'selected' : '' }}>PEMELIHARAAN</option>
+                                @if($realisasi->item_biaya && !in_array(strtoupper($realisasi->item_biaya), ['PEMBANGUNAN', 'PEMELIHARAAN']))
+                                    <option value="{{ $realisasi->item_biaya }}" selected>{{ $realisasi->item_biaya }} (Lainnya)</option>
+                                @endif
+                            </select>
                             @error('item_biaya')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
-                        <div class="col-md-4">
-                            <label class="form-label">Satuan Kerja</label>
-                            <input type="text" class="form-control @error('satuan_kerja') is-invalid @enderror"
-                                   id="satuan_kerja" name="satuan_kerja"
-                                   value="{{ old('satuan_kerja', $realisasi->satuan_kerja) }}"
-                                   list="satuanList" style="text-transform:uppercase;">
-                            <datalist id="satuanList">
-                                @foreach($satuanList as $s)<option value="{{ $s }}">@endforeach
-                            </datalist>
-                            @error('satuan_kerja')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        </div>
-                        <div class="col-md-4">
+                        <input type="hidden" name="satuan_kerja" id="satuan_kerja" value="{{ old('satuan_kerja', $realisasi->satuan_kerja) }}">
+                        <input type="hidden" name="sifat" id="sifat" value="{{ old('sifat', $realisasi->sifat) }}">
+                        <div class="col-md-6">
                             <label class="form-label">PIC</label>
                             <input type="text" class="form-control @error('pic') is-invalid @enderror"
                                    id="pic" name="pic"
@@ -282,7 +275,7 @@
                             </datalist>
                             @error('pic')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <label class="form-label">Periode <span class="required-star">*</span></label>
                             <select class="form-select @error('periode') is-invalid @enderror" id="periode" name="periode">
                                 <option value="">— Pilih Bulan —</option>
@@ -292,7 +285,7 @@
                             </select>
                             @error('periode')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <label class="form-label">Tahun <span class="required-star">*</span></label>
                             <input type="number" class="form-control @error('tahun') is-invalid @enderror"
                                    id="tahun" name="tahun"
@@ -300,15 +293,16 @@
                                    min="2000" max="2099">
                             @error('tahun')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
-                        <div class="col-md-4">
-                            <label class="form-label">Sifat</label>
-                            <select class="form-select @error('sifat') is-invalid @enderror" id="sifat" name="sifat">
-                                <option value="">— Pilih Sifat —</option>
-                                @foreach($sifatList as $sf)
-                                    <option value="{{ $sf }}" {{ old('sifat', $realisasi->sifat) === $sf ? 'selected' : '' }}>{{ $sf }}</option>
-                                @endforeach
-                            </select>
-                            @error('sifat')<div class="invalid-feedback">{{ $message }}</div>@enderror
+
+                        {{-- ALERT PERIOD LOCK (AUDIT TRAIL) --}}
+                        <div class="col-12 d-none" id="periodLockWarning">
+                            <div class="alert alert-danger py-2.5 px-3 mb-0 d-flex align-items-center gap-2.5 border-2 shadow-sm" style="border-radius:8px; border-color:#EF4444; background:#FEF2F2;">
+                                <i class="bi bi-lock-fill fs-4 text-danger flex-shrink-0"></i>
+                                <div style="font-size:0.8rem;">
+                                    <div class="fw-bold text-danger text-uppercase letter-spacing-1">Periode Terkunci (Audit Trail Aktif)</div>
+                                    <div class="text-dark" id="periodLockMessage">Periode ini telah dikunci oleh Administrator. Perubahan data tidak diizinkan untuk menjaga integritas data audit.</div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -783,7 +777,7 @@
     updateFxBadgeText();
     handleProjectAutoFill();
 
-    ['project_id','item_biaya','satuan_kerja','pic','vendor','data_flag'].forEach(id => {
+    ['project_id','satuan_kerja','pic','vendor','data_flag'].forEach(id => {
         const el = document.getElementById(id);
         if(el) el.addEventListener('blur', () => el.value = el.value.toUpperCase().trim());
     });
@@ -795,6 +789,53 @@
             btn.disabled = true;
         }
     });
+
+    // Real-Time Period Lock Validation (Point 1 Mentor Recommendation)
+    function checkPeriodLock() {
+        const periodeEl = document.getElementById('periode');
+        const tahunEl = document.getElementById('tahun');
+        const warningEl = document.getElementById('periodLockWarning');
+        const msgEl = document.getElementById('periodLockMessage');
+        const btnSubmit = document.getElementById('btnUpdate');
+
+        if (!periodeEl || !tahunEl || !warningEl) return;
+
+        const periode = periodeEl.value;
+        const tahun = tahunEl.value;
+
+        if (!periode || !tahun) {
+            warningEl.classList.add('d-none');
+            if (btnSubmit) {
+                btnSubmit.disabled = false;
+                btnSubmit.classList.remove('opacity-50');
+            }
+            return;
+        }
+
+        fetch(`{{ route('api.period-locks.check') }}?periode=${encodeURIComponent(periode)}&tahun=${encodeURIComponent(tahun)}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.is_locked) {
+                    if (msgEl) msgEl.textContent = data.message;
+                    warningEl.classList.remove('d-none');
+                    if (btnSubmit) {
+                        btnSubmit.disabled = true;
+                        btnSubmit.classList.add('opacity-50');
+                    }
+                } else {
+                    warningEl.classList.add('d-none');
+                    if (btnSubmit) {
+                        btnSubmit.disabled = false;
+                        btnSubmit.classList.remove('opacity-50');
+                    }
+                }
+            })
+            .catch(err => console.error("Period lock check error:", err));
+    }
+
+    document.getElementById('periode')?.addEventListener('change', checkPeriodLock);
+    document.getElementById('tahun')?.addEventListener('input', checkPeriodLock);
+    checkPeriodLock();
 
     document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el));
 </script>

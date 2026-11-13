@@ -44,7 +44,7 @@
         <div class="col-md-3 col-sm-6">
             <div class="card border-0 shadow-sm rounded-3 p-3 h-100" style="border-left: 4px solid #0284c7 !important;">
                 <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="text-muted small fw-bold text-uppercase">Total Komitmen PO/SPK</span>
+                    <span class="text-muted small fw-bold text-uppercase">Total Nilai Pesanan PO/SPK</span>
                     <i class="bi bi-file-earmark-text text-primary fs-5"></i>
                 </div>
                 <h4 class="fw-bold mb-1 text-dark">Rp {{ number_format($totalPoCommitment, 0, ',', '.') }}</h4>
@@ -127,7 +127,20 @@
                         <tbody>
                             @forelse($recentOrders as $po)
                             <tr>
-                                <td class="ps-3 fw-bold text-dark">{{ $po->po_number }}</td>
+                                <td class="ps-3">
+                                    <div class="fw-bold text-dark">{{ $po->po_number }}</div>
+                                    @if($po->createdBy)
+                                        @php
+                                            $isDmo = strtolower($po->createdBy->role ?? '') === 'dmo';
+                                            $badgeStyle = $isDmo 
+                                                ? 'background-color: #e0f2fe; color: #0369a1;' 
+                                                : 'background-color: #ede9fe; color: #6d28d9;';
+                                        @endphp
+                                        <span class="badge px-1.5 py-0.5 rounded-pill" style="{{ $badgeStyle }} font-size: 0.63rem;">
+                                            {{ strtoupper($po->createdBy->role) }}: {{ Str::limit($po->createdBy->name, 12) }}
+                                        </span>
+                                    @endif
+                                </td>
                                 <td><span class="badge bg-light text-dark border">{{ $po->project_id }}</span></td>
                                 <td class="text-dark">{{ Str::limit($po->vendor_name, 18) }}</td>
                                 <td>{{ Str::limit($po->po_title, 25) }}</td>

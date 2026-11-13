@@ -249,6 +249,11 @@
                                     @if($inv->isOverdue())
                                         <span class="badge bg-danger rounded-pill px-1.5 py-0.5" style="font-size: 0.62rem;">OVERDUE</span>
                                     @endif
+                                    @if($inv->file_attachment)
+                                        <a href="{{ asset('storage/' . $inv->file_attachment) }}" target="_blank" class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-1.5 py-0.5 text-decoration-none" title="Lihat Berkas Dokumen Invoice">
+                                            <i class="bi bi-file-earmark-pdf me-0.5"></i>PDF
+                                        </a>
+                                    @endif
                                 </div>
                             </td>
                             <td>
@@ -268,11 +273,6 @@
                             </td>
                             <td class="text-end font-monospace text-success fw-semibold">
                                 {{ $inv->payment_amount_formatted }}
-                                @if(($inv->pph23_deducted ?? 0) > 0)
-                                    <div class="text-muted" style="font-size: 0.68rem;" title="Potongan PPh 23">
-                                        PPh: Rp {{ number_format($inv->pph23_deducted, 0, ',', '.') }}
-                                    </div>
-                                @endif
                             </td>
                             <td class="text-end font-monospace fw-bold {{ $inv->remaining_amount > 0 ? 'text-danger' : 'text-muted' }}">
                                 {{ $inv->outstanding_formatted }}
@@ -355,24 +355,16 @@
                                                     </div>
 
                                                     <div class="col-md-6">
-                                                        <label class="form-label fw-semibold text-secondary small mb-1">Jumlah Kas Keluar (Rp) <span class="text-danger">*</span></label>
+                                                        <label class="form-label fw-semibold text-secondary small mb-1">Jumlah Pembayaran Riil (Rp) <span class="text-danger">*</span></label>
                                                         <input type="number" name="payment_amount" class="form-control form-control-sm font-monospace" max="{{ $inv->remaining_amount }}" min="1" placeholder="Nominal kas/bank transfer" required>
                                                     </div>
 
                                                     <div class="col-md-6">
-                                                        <label class="form-label fw-semibold text-secondary small mb-1">Potongan PPh 23 (Rp)</label>
-                                                        <input type="number" name="pph23_amount" class="form-control form-control-sm font-monospace" min="0" placeholder="Jika ada bukti potong">
-                                                    </div>
-
-                                                    <div class="col-md-6">
-                                                        <label class="form-label fw-semibold text-secondary small mb-1">Nomor Bukti Potong (Bupot)</label>
-                                                        <input type="text" name="bupot_number" class="form-control form-control-sm" placeholder="Contoh: BP-23/2026/001">
-                                                    </div>
-
-                                                    <div class="col-12">
-                                                        <label class="form-label fw-semibold text-secondary small mb-1">Nomor Referensi Transfer / Rekening Bank</label>
+                                                        <label class="form-label fw-semibold text-secondary small mb-1">Nomor Referensi Transfer / Bank</label>
                                                         <input type="text" name="payment_reference" class="form-control form-control-sm" placeholder="Contoh: TRF-MANDIRI-98129">
                                                     </div>
+                                                    <input type="hidden" name="pph23_amount" value="0">
+                                                    <input type="hidden" name="bupot_number" value="">
 
                                                     <div class="col-12">
                                                         <label class="form-label fw-semibold text-secondary small mb-1">Catatan Pembayaran</label>

@@ -100,20 +100,36 @@
                                 <span class="badge bg-success rounded-circle p-1.5"><i class="bi bi-cash-stack text-white"></i></span>
                                 <h6 class="fw-bold text-dark mb-0 fs-7 text-uppercase letter-spacing-05">2. Informasi Finansial &amp; Kontrak Proyek</h6>
                             </div>
-                            <span class="text-muted small"><i class="bi bi-magic me-1"></i>Otomatis sinkron dari master kontrak</span>
+                            <span class="text-muted small"><i class="bi bi-magic me-1"></i>Otomatis sinkron dari master kontrak &amp; pengadaan</span>
                         </div>
 
                         <div class="row g-3">
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold text-dark small">Cost. No (Nomor Kontrak / SPK)</label>
+                                <label class="form-label fw-semibold text-dark small">Cost. No (Nomor Kontrak / SPK / PO)</label>
                                 <input type="text" name="cost_no" id="costNoInput" class="form-control rounded-3 shadow-none"
-                                       value="{{ old('cost_no') }}" placeholder="Contoh: 012400.PK/04/PGN/2026">
+                                       value="{{ old('cost_no') }}" placeholder="Contoh: 012400.PK/04/PGN/2026 atau PO-2026-001">
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold text-dark small">Supply Chain (Vendor / Rekanan Pengadaan)</label>
-                                <input type="text" name="supply_chain" id="supplyChainInput" class="form-control rounded-3 shadow-none"
-                                       value="{{ old('supply_chain') }}" placeholder="Contoh: PT Telkom Akses / Subkontraktor">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label fw-semibold text-dark small mb-0">Supply Chain (Vendor / Rekanan Pengadaan)</label>
+                                    <span class="badge bg-light text-muted border py-0.5 px-1.5" style="font-size:0.68rem;" id="supplyChainBadge">
+                                        Pilih Project Dulu
+                                    </span>
+                                </div>
+                                <select class="form-select rounded-3 shadow-none fw-semibold text-dark" id="supplyChainSelect">
+                                    <option value="">— Pilih Project ID Terlebih Dahulu —</option>
+                                </select>
+                                <input type="text" name="supply_chain" id="supplyChainInput" class="form-control rounded-3 shadow-none mt-2 d-none"
+                                       value="{{ old('supply_chain') }}" placeholder="Ketik nama vendor / rekanan pengadaan..." style="text-transform:uppercase;">
+                                
+                                <div id="supplyChainPoInfo" class="mt-2 p-2 rounded-3 border bg-white d-none" style="font-size: 0.75rem;">
+                                    <div class="d-flex align-items-center justify-content-between">
+                                        <span class="fw-bold text-primary" id="supplyChainPoTitle"><i class="bi bi-cart-check-fill me-1"></i>Rekanan Pengadaan Terpilih</span>
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle" id="supplyChainTerminBadge">OTC</span>
+                                    </div>
+                                    <div class="text-muted mt-0.5" id="supplyChainPoDetails">No. PO: -</div>
+                                </div>
                             </div>
 
                             <div class="col-md-6">
@@ -123,6 +139,7 @@
                                     <input type="number" step="0.01" name="cost_value" id="costValueInput" class="form-control border-start-0 rounded-end-3 shadow-none"
                                            value="{{ old('cost_value') }}" placeholder="0.00">
                                 </div>
+                                <small class="text-muted" style="font-size:0.7rem;">Nilai dibiarkan kosong untuk diisi secara manual sesuai kebutuhan BASTO.</small>
                             </div>
 
                             <div class="col-md-6">
@@ -150,16 +167,38 @@
 
                     {{-- ── SECTION 3: DOKUMEN FISIK & CATATAN ────────────────── --}}
                     <div class="bg-light rounded-4 p-3.5 p-md-4 mb-4 border">
-                        <div class="d-flex align-items-center gap-2 mb-3">
-                            <span class="badge bg-secondary rounded-circle p-1.5"><i class="bi bi-file-earmark-pdf text-white"></i></span>
-                            <h6 class="fw-bold text-dark mb-0 fs-7 text-uppercase letter-spacing-05">3. Lampiran Berkas Fisik &amp; Catatan</h6>
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-secondary rounded-circle p-1.5"><i class="bi bi-paperclip text-white"></i></span>
+                                <h6 class="fw-bold text-dark mb-0 fs-7 text-uppercase letter-spacing-05">3. Lampiran Berkas Fisik &amp; Catatan</h6>
+                            </div>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1 rounded-pill" style="font-size:0.72rem; font-weight:600;">
+                                <i class="bi bi-files me-1"></i>Mendukung Multi-File &amp; Semua Format
+                            </span>
                         </div>
 
                         <div class="row g-3">
                             <div class="col-12">
-                                <label class="form-label fw-semibold text-dark small">Upload Berkas PDF Fisik BASTO (Bertanda tangan basah)</label>
-                                <input type="file" name="attachment_file" class="form-control rounded-3 shadow-none" accept=".pdf">
-                                <small class="text-muted">Format berkas harus PDF (Maksimal 10 MB). Berkas ini akan diperiksa oleh tim Quality Control (QC).</small>
+                                <label class="form-label fw-semibold text-dark small d-flex justify-content-between align-items-center">
+                                    <span>Upload Berkas Lampiran BASTO (Bisa Lebih Dari 1 File)</span>
+                                    <span class="text-muted small fw-normal" id="selectedFilesCount">0 berkas dipilih</span>
+                                </label>
+                                <input type="file" name="attachments[]" id="attachmentFilesInput" class="form-control rounded-3 shadow-none"
+                                       multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.webp,.zip,.rar">
+                                <div class="d-flex align-items-center gap-1.5 mt-1.5 text-muted small" style="font-size:0.73rem;">
+                                    <i class="bi bi-info-circle text-primary flex-shrink-0"></i>
+                                    <span>Mendukung berbagai format: <strong>PDF, Word (.doc/.docx), Excel (.xls/.xlsx), Gambar (.png/.jpg/.jpeg), ZIP, RAR</strong> (Maks. 25MB per berkas).</span>
+                                </div>
+
+                                {{-- Interactive Selected Files Preview List --}}
+                                <div id="filePreviewList" class="mt-2.5 d-none">
+                                    <div class="p-2.5 bg-white rounded-3 border">
+                                        <div class="fw-semibold text-dark mb-2 small d-flex align-items-center gap-1.5">
+                                            <i class="bi bi-check-circle-fill text-success"></i> Berkas Lampiran Terpilih:
+                                        </div>
+                                        <div id="fileItemsContainer" class="d-flex flex-column gap-1.5"></div>
+                                    </div>
+                                </div>
                             </div>
 
                             <div class="col-12">
@@ -185,20 +224,145 @@
 
 @push('scripts')
 <script>
+    const projectPosMap = {!! json_encode($projectPosMap ?? []) !!};
+
+    function updateSupplyChainOptions(projectId) {
+        const pId = (projectId || '').toUpperCase().trim();
+        const select = document.getElementById('supplyChainSelect');
+        const input = document.getElementById('supplyChainInput');
+        const badge = document.getElementById('supplyChainBadge');
+        const poInfo = document.getElementById('supplyChainPoInfo');
+        if (!select || !input) return;
+
+        select.innerHTML = '';
+        const pos = projectPosMap[pId] || [];
+
+        if (pos.length > 0) {
+            const defaultOpt = document.createElement('option');
+            defaultOpt.value = '';
+            defaultOpt.textContent = `— Pilih Rekanan Pengadaan (${pos.length} Tersedia) —`;
+            select.appendChild(defaultOpt);
+
+            pos.forEach(po => {
+                const opt = document.createElement('option');
+                opt.value = po.vendor_name;
+                opt.dataset.po = po.po_number || '';
+                opt.dataset.termin = po.termin_type || 'OTC';
+                opt.dataset.amount = po.po_amount || 0;
+                opt.textContent = `[${po.termin_type}] ${po.vendor_name} — No. PO: ${po.po_number}`;
+                if (input.value && input.value.toUpperCase().trim() === po.vendor_name.toUpperCase().trim()) {
+                    opt.selected = true;
+                }
+                select.appendChild(opt);
+            });
+
+            const manualOpt = document.createElement('option');
+            manualOpt.value = '__MANUAL__';
+            manualOpt.textContent = '➕ + Ketik Rekanan Lainnya...';
+            select.appendChild(manualOpt);
+
+            if (badge) {
+                badge.className = 'badge bg-success-subtle text-success border border-success-subtle py-0.5 px-1.5';
+                badge.textContent = `${pos.length} Rekanan Terdaftar`;
+            }
+
+            const inPos = pos.some(po => po.vendor_name.toUpperCase().trim() === input.value.toUpperCase().trim());
+            if (input.value && !inPos) {
+                manualOpt.selected = true;
+                input.classList.remove('d-none');
+            } else {
+                input.classList.add('d-none');
+            }
+
+            if (select.value && select.value !== '__MANUAL__') {
+                updateSupplyChainInfo(select);
+            } else if (poInfo) {
+                poInfo.classList.add('d-none');
+            }
+        } else {
+            const noPoOpt = document.createElement('option');
+            noPoOpt.value = '';
+            noPoOpt.textContent = '— Belum Ada Rekanan Pengadaan (Ketik Manual) —';
+            select.appendChild(noPoOpt);
+
+            const manualOpt = document.createElement('option');
+            manualOpt.value = '__MANUAL__';
+            manualOpt.selected = true;
+            manualOpt.textContent = '➕ Ketik Nama Rekanan Manual...';
+            select.appendChild(manualOpt);
+
+            input.classList.remove('d-none');
+            if (badge) {
+                badge.className = 'badge bg-secondary-subtle text-secondary py-0.5 px-1.5';
+                badge.textContent = '0 Rekanan (Manual)';
+            }
+            if (poInfo) poInfo.classList.add('d-none');
+        }
+    }
+
+    function updateSupplyChainInfo(select) {
+        const selected = select.options[select.selectedIndex];
+        const poInfo = document.getElementById('supplyChainPoInfo');
+        const input = document.getElementById('supplyChainInput');
+        const costNoInput = document.getElementById('costNoInput');
+
+        if (!selected || !selected.value || selected.value === '__MANUAL__') {
+            if (selected && selected.value === '__MANUAL__') {
+                input.classList.remove('d-none');
+                input.focus();
+            } else {
+                input.classList.add('d-none');
+                input.value = '';
+            }
+            if (poInfo) poInfo.classList.add('d-none');
+            return;
+        }
+
+        input.classList.add('d-none');
+        input.value = selected.value;
+
+        const poNo = selected.dataset.po || '';
+        const termin = selected.dataset.termin || 'OTC';
+
+        // Auto-fill cost_no (Nomor PO/SPK) jika masih kosong
+        if (poNo && costNoInput && (!costNoInput.value || costNoInput.value.trim() === '')) {
+            costNoInput.value = poNo;
+        }
+
+        if (poInfo) {
+            poInfo.classList.remove('d-none');
+            document.getElementById('supplyChainPoTitle').innerHTML = `<i class="bi bi-cart-check-fill me-1"></i>${selected.value}`;
+            document.getElementById('supplyChainTerminBadge').textContent = termin;
+            document.getElementById('supplyChainTerminBadge').className = termin === 'MRC' 
+                ? 'badge bg-info-subtle text-info border border-info-subtle' 
+                : 'badge bg-primary-subtle text-primary border border-primary-subtle';
+            document.getElementById('supplyChainPoDetails').textContent = poNo ? `Nomor PO / SPK: ${poNo}` : 'Pengadaan Non-PO';
+        }
+    }
+
+    document.getElementById('supplyChainSelect').addEventListener('change', function() {
+        updateSupplyChainInfo(this);
+    });
+
     // Auto-fill project attributes when selecting project ID
     document.getElementById('projectIdSelect').addEventListener('change', function() {
         const selected = this.options[this.selectedIndex];
         if (!selected || !selected.value) {
+            updateSupplyChainOptions('');
             return;
         }
 
         document.getElementById('projectNameInput').value = selected.dataset.name || '';
         document.getElementById('costNoInput').value = selected.dataset.costNo || '';
-        document.getElementById('costValueInput').value = selected.dataset.costValue || '';
         document.getElementById('costBasedInput').value = selected.dataset.costBased || '';
         document.getElementById('costDateStartInput').value = selected.dataset.costStart || '';
         document.getElementById('costDateEndInput').value = selected.dataset.costEnd || '';
-        document.getElementById('supplyChainInput').value = selected.dataset.supplyChain || '';
+        
+        // PENTING: Cost Value DIBIARKAN KOSONG sesuai permintaan user (tidak otomatis diisi)
+        // document.getElementById('costValueInput').value = '';
+
+        // Update Supply Chain dropdown dengan rekanan & PO proyek ini
+        updateSupplyChainOptions(selected.value);
         
         const smName = (selected.dataset.sm || '').toUpperCase();
         const smSelect = document.getElementById('smSelect');
@@ -232,6 +396,67 @@
             }
         }
     });
+
+    // File list preview script
+    const fileInput = document.getElementById('attachmentFilesInput');
+    if (fileInput) {
+        fileInput.addEventListener('change', function() {
+            const files = this.files;
+            const countLabel = document.getElementById('selectedFilesCount');
+            const previewBox = document.getElementById('filePreviewList');
+            const container = document.getElementById('fileItemsContainer');
+
+            if (!files || files.length === 0) {
+                countLabel.textContent = '0 berkas dipilih';
+                previewBox.classList.add('d-none');
+                container.innerHTML = '';
+                return;
+            }
+
+            countLabel.textContent = `${files.length} berkas dipilih`;
+            previewBox.classList.remove('d-none');
+            container.innerHTML = '';
+
+            Array.from(files).forEach((file) => {
+                const ext = file.name.split('.').pop().toLowerCase();
+                let icon = 'bi-file-earmark-text text-secondary';
+                let badgeBg = 'bg-secondary text-white';
+
+                if (ext === 'pdf') {
+                    icon = 'bi-file-earmark-pdf-fill text-danger';
+                    badgeBg = 'bg-danger text-white';
+                } else if (['doc', 'docx'].includes(ext)) {
+                    icon = 'bi-file-earmark-word-fill text-primary';
+                    badgeBg = 'bg-primary text-white';
+                } else if (['xls', 'xlsx', 'csv'].includes(ext)) {
+                    icon = 'bi-file-earmark-excel-fill text-success';
+                    badgeBg = 'bg-success text-white';
+                } else if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
+                    icon = 'bi-file-earmark-image-fill text-info';
+                    badgeBg = 'bg-info text-dark';
+                } else if (['zip', 'rar'].includes(ext)) {
+                    icon = 'bi-file-earmark-zip-fill text-warning';
+                    badgeBg = 'bg-warning text-dark';
+                }
+
+                const sizeKb = (file.size / 1024).toFixed(1);
+                const sizeStr = sizeKb > 1024 ? (sizeKb / 1024).toFixed(2) + ' MB' : sizeKb + ' KB';
+
+                const item = document.createElement('div');
+                item.className = 'd-flex align-items-center justify-content-between p-1.5 px-2.5 rounded-2 bg-light border text-truncate';
+                item.style.fontSize = '0.78rem';
+                item.innerHTML = `
+                    <div class="d-flex align-items-center gap-2 text-truncate">
+                        <i class="bi ${icon} fs-5"></i>
+                        <span class="fw-semibold text-dark text-truncate" style="max-width:320px;">${file.name}</span>
+                        <span class="badge ${badgeBg} rounded-pill uppercase" style="font-size:0.62rem;">${ext.toUpperCase()}</span>
+                    </div>
+                    <span class="text-muted font-monospace small ms-2">${sizeStr}</span>
+                `;
+                container.appendChild(item);
+            });
+        });
+    }
 
     // Auto-trigger change jika project_id sudah terpilih melalui parameter URL / old input
     if (document.getElementById('projectIdSelect').value) {

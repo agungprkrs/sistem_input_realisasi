@@ -18,8 +18,9 @@ class BastoController extends Controller
 
     public function __construct()
     {
-        // DMO dapat membuat BASTO, SM dapat mereview/approve, QC dapat memverifikasi
-        $this->middleware('role:dmo,admin')->only(['create', 'store', 'submitForReview', 'reuploadRevision', 'batchSubmit', 'destroy']);
+        // DMO berwenang membuat & mengajukan BASTO. Administrator dibatasi HANYA untuk monitoring.
+        $this->middleware('role:dmo')->only(['create', 'store', 'submitForReview', 'reuploadRevision', 'batchSubmit']);
+        $this->middleware('role:dmo,admin')->only(['destroy']);
         $this->middleware('role:osm_service_manager,admin')->only(['approve', 'reject']);
         $this->middleware('role:osm_qc,admin')->only(['qcVerify']);
     }
@@ -136,6 +137,10 @@ class BastoController extends Controller
     // =========================================================================
     public function create()
     {
+        if (!auth()->user()->hasRole('dmo')) {
+            abort(403, 'Akses Dibatasi: Pembuatan dokumen BASTO hanya dapat dilakukan oleh Data Management Officer (DMO). Administrator hanya memiliki hak akses monitoring.');
+        }
+
         $kontrakList = Kontrak::orderBy('project_name')->get([
             'project_id', 'project_name', 'service_manager',
             'contract_number', 'project_value', 'start_date', 'end_date', 'costbased', 'resource_management'
@@ -152,9 +157,31 @@ class BastoController extends Controller
             $k->total_realisasi = $spent;
         }
 
+        // Ambil data Purchase Orders untuk dropdown Rekanan / Supply Chain per proyek (dengan info OTC/MRC)
+        $posByProject = \App\Models\PurchaseOrder::whereNotNull('project_id')
+            ->orderBy('id', 'desc')
+            ->get(['id', 'po_number', 'project_id', 'vendor_name', 'po_title', 'po_amount', 'termin_type'])
+            ->groupBy(function ($po) {
+                return strtoupper(trim($po->project_id));
+            });
+
+        $projectPosMap = [];
+        foreach ($posByProject as $pid => $pos) {
+            $projectPosMap[$pid] = $pos->map(function ($po) {
+                return [
+                    'id'          => $po->id,
+                    'po_number'   => $po->po_number,
+                    'vendor_name' => $po->vendor_name,
+                    'po_title'    => $po->po_title,
+                    'po_amount'   => (float) $po->po_amount,
+                    'termin_type' => strtoupper($po->termin_type ?? 'OTC'),
+                ];
+            })->values()->all();
+        }
+
         $smList = User::where('role', 'osm_service_manager')->where('status', 'active')->get();
 
-        return view('basto.create', compact('kontrakList', 'smList'));
+        return view('basto.create', compact('kontrakList', 'smList', 'projectPosMap'));
     }
 
     // =========================================================================
@@ -162,18 +189,24 @@ class BastoController extends Controller
     // =========================================================================
     public function store(Request $request)
     {
+        if (!auth()->user()->hasRole('dmo')) {
+            abort(403, 'Akses Dibatasi: Pembuatan dokumen BASTO hanya dapat dilakukan oleh Data Management Officer (DMO). Administrator hanya memiliki hak akses monitoring.');
+        }
+
         $validated = $request->validate([
-            'project_id'      => 'required|string|max:50',
-            'project_name'    => 'required|string|max:255',
-            'cost_no'         => 'nullable|string|max:100',
-            'cost_value'      => 'nullable|numeric|min:0',
-            'cost_date_start' => 'nullable|date',
-            'cost_date_end'   => 'nullable|date|after_or_equal:cost_date_start',
-            'cost_based'      => 'nullable|numeric|min:0',
-            'supply_chain'    => 'nullable|string|max:255',
-            'sm_user_id'      => 'required|exists:users,id',
-            'notes'           => 'nullable|string|max:5000',
-            'attachment_file' => 'nullable|file|mimes:pdf|max:10240',
+            'project_id'       => 'required|string|max:50',
+            'project_name'     => 'required|string|max:255',
+            'cost_no'          => 'nullable|string|max:100',
+            'cost_value'       => 'nullable|numeric|min:0',
+            'cost_date_start'  => 'nullable|date',
+            'cost_date_end'    => 'nullable|date|after_or_equal:cost_date_start',
+            'cost_based'       => 'nullable|numeric|min:0',
+            'supply_chain'     => 'nullable|string|max:255',
+            'sm_user_id'       => 'required|exists:users,id',
+            'notes'            => 'nullable|string|max:5000',
+            'attachment_file'  => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,csv,png,jpg,jpeg,webp,zip,rar|max:25600',
+            'attachments'      => 'nullable|array',
+            'attachments.*'    => 'file|mimes:pdf,doc,docx,xls,xlsx,csv,png,jpg,jpeg,webp,zip,rar|max:25600',
         ], [
             'project_id.required'          => 'Project ID wajib diisi.',
             'project_name.required'        => 'Nama project wajib diisi.',
@@ -182,13 +215,52 @@ class BastoController extends Controller
             'cost_value.numeric'           => 'Cost Value harus berupa angka nominal.',
             'cost_based.numeric'           => 'Cost Based harus berupa angka nominal.',
             'cost_date_end.after_or_equal' => 'Cost Date (End) harus sama atau setelah Cost Date (Start).',
-            'attachment_file.mimes'        => 'Berkas BASTO fisik harus berformat PDF.',
-            'attachment_file.max'          => 'Ukuran file PDF maksimal 10MB.',
+            'attachment_file.mimes'        => 'Berkas lampiran harus berformat PDF, Word (DOC/DOCX), Excel (XLS/XLSX), Gambar, atau ZIP/RAR.',
+            'attachment_file.max'          => 'Ukuran berkas fisik maksimal 25MB.',
+            'attachments.*.mimes'          => 'Semua berkas lampiran harus berformat PDF, Word (DOC/DOCX), Excel (XLS/XLSX), Gambar, atau ZIP/RAR.',
+            'attachments.*.max'            => 'Ukuran masing-masing berkas fisik maksimal 25MB.',
         ]);
 
+        $storedAttachments = [];
+
+        // 1. Tangani upload multi-berkas (attachments[])
+        if ($request->hasFile('attachments')) {
+            foreach ($request->file('attachments') as $file) {
+                if ($file && $file->isValid()) {
+                    $originalName = $file->getClientOriginalName();
+                    $ext = strtolower($file->getClientOriginalExtension());
+                    $size = $file->getSize();
+                    $path = $file->store('basto_attachments', 'public');
+                    $storedAttachments[] = [
+                        'name' => $originalName,
+                        'path' => $path,
+                        'size' => $size,
+                        'ext'  => $ext,
+                    ];
+                }
+            }
+        }
+
+        // 2. Tangani upload berkas tunggal (attachment_file) untuk kompatibilitas
         if ($request->hasFile('attachment_file')) {
-            $path = $request->file('attachment_file')->store('basto_attachments', 'public');
-            $validated['attachment_file'] = $path;
+            $file = $request->file('attachment_file');
+            if ($file && $file->isValid()) {
+                $originalName = $file->getClientOriginalName();
+                $ext = strtolower($file->getClientOriginalExtension());
+                $size = $file->getSize();
+                $path = $file->store('basto_attachments', 'public');
+                $storedAttachments[] = [
+                    'name' => $originalName,
+                    'path' => $path,
+                    'size' => $size,
+                    'ext'  => $ext,
+                ];
+            }
+        }
+
+        if (!empty($storedAttachments)) {
+            $validated['attachments'] = $storedAttachments;
+            $validated['attachment_file'] = $storedAttachments[0]['path'];
         }
 
         // Generate nomor BASTO unik: BASTO-YYYYMM-XXXX
@@ -361,12 +433,12 @@ class BastoController extends Controller
         }
 
         $validated = $request->validate([
-            'attachment_file' => 'required|file|mimes:pdf,jpg,jpeg,png,webp|max:10240',
+            'attachment_file' => 'required|file|mimes:pdf,doc,docx,xls,xlsx,csv,png,jpg,jpeg,webp,zip,rar|max:25600',
             'revision_notes'  => 'nullable|string|max:2000',
         ], [
             'attachment_file.required' => 'Berkas lampiran fisik revisi wajib diunggah.',
-            'attachment_file.mimes'    => 'Berkas lampiran harus berformat PDF, JPG, PNG, atau WebP.',
-            'attachment_file.max'      => 'Ukuran berkas fisik revisi maksimal 10MB.',
+            'attachment_file.mimes'    => 'Berkas lampiran harus berformat PDF, Word (DOC/DOCX), Excel (XLS/XLSX), Gambar, atau ZIP/RAR.',
+            'attachment_file.max'      => 'Ukuran berkas fisik revisi maksimal 25MB.',
         ]);
 
         $oldData = $basto->toArray();
@@ -594,13 +666,31 @@ class BastoController extends Controller
     // =========================================================================
     // ATTACHMENT — Buka/Unduh Berkas Fisik PDF BASTO
     // =========================================================================
-    public function downloadAttachment(Basto $basto)
+    // ATTACHMENT — Buka/Unduh Berkas Fisik BASTO (Multi-Format & Multi-Berkas)
+    // =========================================================================
+    public function downloadAttachment(Request $request, Basto $basto)
     {
-        if (!$basto->attachment_file || !Storage::disk('public')->exists($basto->attachment_file)) {
+        $all = $basto->all_attachments;
+        $index = $request->query('index');
+
+        $targetFile = null;
+        if ($index !== null && isset($all[(int) $index])) {
+            $targetFile = $all[(int) $index];
+        } elseif (!empty($all)) {
+            $targetFile = $all[0];
+        } elseif ($basto->attachment_file) {
+            $targetFile = [
+                'name' => basename($basto->attachment_file),
+                'path' => $basto->attachment_file,
+                'ext'  => strtolower(pathinfo($basto->attachment_file, PATHINFO_EXTENSION)),
+            ];
+        }
+
+        if (!$targetFile || !Storage::disk('public')->exists($targetFile['path'])) {
             abort(404, 'Berkas fisik BASTO tidak ditemukan pada server storage.');
         }
 
-        $path = Storage::disk('public')->path($basto->attachment_file);
+        $path = Storage::disk('public')->path($targetFile['path']);
         $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
         $mimeTypes = [
             'pdf'  => 'application/pdf',
@@ -608,12 +698,23 @@ class BastoController extends Controller
             'jpeg' => 'image/jpeg',
             'png'  => 'image/png',
             'webp' => 'image/webp',
+            'doc'  => 'application/msword',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'xls'  => 'application/vnd.ms-excel',
+            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'csv'  => 'text/csv',
+            'zip'  => 'application/zip',
+            'rar'  => 'application/x-rar-compressed',
+            'txt'  => 'text/plain',
         ];
-        $contentType = $mimeTypes[$extension] ?? (function_exists('mime_content_type') ? mime_content_type($path) : 'application/pdf');
+        $contentType = $mimeTypes[$extension] ?? (function_exists('mime_content_type') ? mime_content_type($path) : 'application/octet-stream');
+        $downloadName = $targetFile['name'] ?? ($basto->basto_number . '.' . $extension);
+
+        $disposition = in_array($extension, ['pdf', 'jpg', 'jpeg', 'png', 'webp']) ? 'inline' : 'attachment';
 
         return response()->file($path, [
             'Content-Type' => $contentType,
-            'Content-Disposition' => 'inline; filename="' . $basto->basto_number . '.' . $extension . '"',
+            'Content-Disposition' => $disposition . '; filename="' . addslashes($downloadName) . '"',
         ]);
     }
 

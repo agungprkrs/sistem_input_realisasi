@@ -37,6 +37,12 @@
             <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
         </div>
     @endif
+    @if(session('error'))
+        <div class="alert alert-danger alert-dismissible fade show py-2 px-3 small border-0 shadow-sm mb-3" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ session('error') }}
+            <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
 
     <!-- Workflow Banner -->
     <div class="card border-0 shadow-sm rounded-3 mb-4 text-white" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);">
@@ -97,18 +103,51 @@
                         </div>
                         <div class="small fw-semibold text-dark">{{ $po->vendor_name }}</div>
                         <div class="text-muted" style="font-size: 0.72rem;">{{ Str::limit($po->po_title, 32) }}</div>
+                        <div class="text-muted" style="font-size: 0.68rem;"><i class="bi bi-hash"></i> Proyek: <span class="fw-medium text-dark">{{ $po->project_id }}</span></div>
+
+                        <!-- 3-Way Match Readiness Indicators -->
+                        <div class="mt-2 py-1 px-2 rounded bg-white border" style="font-size: 0.68rem;">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="text-muted"><i class="bi bi-patch-check me-1"></i> BASTO Fisik:</span>
+                                @if($po->hasApprovedBasto())
+                                    <span class="text-success fw-bold"><i class="bi bi-check-circle-fill"></i> Approved</span>
+                                @else
+                                    <span class="text-danger fw-semibold"><i class="bi bi-x-circle-fill"></i> Belum Approved</span>
+                                @endif
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="text-muted"><i class="bi bi-receipt me-1"></i> Tagihan (Admin):</span>
+                                @if($po->hasVendorInvoice())
+                                    <span class="text-success fw-bold"><i class="bi bi-check-circle-fill"></i> Terinput</span>
+                                @else
+                                    <span class="text-danger fw-semibold"><i class="bi bi-x-circle-fill"></i> Belum Diinput Admin</span>
+                                @endif
+                            </div>
+                        </div>
+
                         <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
                             <span class="fw-bold text-dark small">Rp {{ number_format($po->po_amount, 0, ',', '.') }}</span>
                             
-                            @if($po->status != 'completed')
-                                <form action="{{ route('procurement.verification.complete', $po->id) }}" method="POST" onsubmit="return confirm('Konfirmasi verifikasi 3-Way Match untuk PO {{ $po->po_number }}?');">
+                            @if($po->status == 'completed')
+                                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25" style="font-size: 0.65rem;">
+                                    <i class="bi bi-check-circle-fill me-1"></i> Selesai (PAID)
+                                </span>
+                            @elseif($po->isMatchReady())
+                                <form action="{{ route('procurement.verification.complete', $po->id) }}" method="POST" onsubmit="return confirm('Konfirmasi verifikasi 3-Way Match untuk PO {{ $po->po_number }}? Seluruh syarat (PO, BASTO Approved, dan Tagihan Admin) telah terpenuhi.');">
                                     @csrf
-                                    <button type="submit" class="btn btn-xs btn-success py-0 px-2" style="font-size: 0.7rem;">
+                                    <button type="submit" class="btn btn-xs btn-success py-1 px-2 shadow-sm fw-bold" style="font-size: 0.7rem;">
                                         <i class="bi bi-check-lg me-1"></i> Sahkan Match
                                     </button>
                                 </form>
                             @else
-                                <span class="badge bg-success bg-opacity-10 text-success" style="font-size: 0.65rem;"><i class="bi bi-check-circle"></i> Selesai</span>
+                                @php
+                                    $missing = [];
+                                    if(!$po->hasApprovedBasto()) $missing[] = 'BASTO belum disetujui SM & QC';
+                                    if(!$po->hasVendorInvoice()) $missing[] = 'Admin belum input tagihan vendor';
+                                @endphp
+                                <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2 border-dashed" style="font-size: 0.68rem; cursor: not-allowed;" disabled title="{{ implode(' & ', $missing) }}">
+                                    <i class="bi bi-lock-fill text-muted me-1"></i> Belum Siap Match
+                                </button>
                             @endif
                         </div>
                     </div>

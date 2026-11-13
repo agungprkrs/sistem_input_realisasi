@@ -579,6 +579,24 @@
                                 </td>
                                 <td style="text-align: right;" class="font-monospace fw-bold text-dark">
                                     Rp {{ number_format($r['pagu'], 0, ',', '.') }}
+                                    @if(($r['addendum_count'] ?? 0) > 0)
+                                        @php
+                                            $romanCount = match($r['addendum_count']) {
+                                                1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', default => (string)$r['addendum_count']
+                                            };
+                                            $latest = $r['latest_addendum'];
+                                        @endphp
+                                        <div class="mt-1">
+                                            <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-2 py-0.5 fw-bold" 
+                                                  style="font-size: 0.68rem; cursor: pointer;"
+                                                  data-bs-toggle="tooltip" 
+                                                  data-bs-placement="top" 
+                                                  data-bs-html="true"
+                                                  title="&lt;div class='text-start p-1' style='font-size:0.72rem;'&gt;&lt;strong class='text-info'&gt;Status Kontrak: Telah Diamandemen&lt;/strong&gt;&lt;br&gt;&bull; Pagu Awal: Rp {{ number_format($r['pagu_awal'], 0, ',', '.') }}&lt;br&gt;&bull; Nominal Perubahan: {{ $r['total_perubahan_pagu'] >= 0 ? '+' : '' }}Rp {{ number_format($r['total_perubahan_pagu'], 0, ',', '.') }}&lt;br&gt;&bull; Nomor / Catatan: {{ Str::limit($latest['number'] ?? '-', 55) }}&lt;/div&gt;">
+                                                <i class="bi bi-file-earmark-diff-fill me-1 text-primary"></i>Addendum {{ $romanCount }}
+                                            </span>
+                                        </div>
+                                    @endif
                                 </td>
                                 <td style="text-align: right;" class="font-monospace fw-bold text-primary">
                                     Rp {{ number_format($r['realisasi'], 0, ',', '.') }}
@@ -732,6 +750,16 @@
                         </td>
                         <td style="text-align: right; font-family: 'JetBrains Mono', monospace; font-weight: 700; color: #0f172a;">
                             Rp {{ number_format($r['pagu'], 0, ',', '.') }}
+                            @if(($r['addendum_count'] ?? 0) > 0)
+                                @php
+                                    $romanCount = match($r['addendum_count']) {
+                                        1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', default => (string)$r['addendum_count']
+                                    };
+                                @endphp
+                                <div style="font-size: 5.6pt; color: #0284c7; font-weight: 800; font-family: 'Plus Jakarta Sans', sans-serif;">
+                                    (Addendum {{ $romanCount }})
+                                </div>
+                            @endif
                         </td>
                         <td style="text-align: right; font-family: 'JetBrains Mono', monospace; font-weight: 700; color: #0284c7;">
                             Rp {{ number_format($r['realisasi'], 0, ',', '.') }}
@@ -795,6 +823,13 @@
 
 @push('scripts')
 <script>
+document.addEventListener('DOMContentLoaded', function () {
+    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+});
+
 function cetakLaporanCostKontrak() {
     const form = document.getElementById('costFilterForm');
     if (form) {

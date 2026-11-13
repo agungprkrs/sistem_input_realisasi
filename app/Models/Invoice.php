@@ -11,6 +11,10 @@ class Invoice extends Model
     protected $fillable = [
         'invoice_number',
         'project_id',
+        'purchase_order_id',
+        'po_number',
+        'termin_ke',
+        'termin_label',
         'project_name',
         'customer',
         'sales_user_id',
@@ -18,6 +22,7 @@ class Invoice extends Model
         'bupot_number',
         'invoice_date',
         'due_date',
+        'term_of_payment',
         'subtotal',
         'tax_ppn_percent',
         'tax_ppn_amount',
@@ -29,6 +34,7 @@ class Invoice extends Model
         'pph23_deducted',
         'payment_status',
         'notes',
+        'file_attachment',
         'sales_followup_notes',
         'last_followup_at',
     ];
@@ -79,6 +85,14 @@ class Invoice extends Model
     public function kontrak()
     {
         return $this->belongsTo(Kontrak::class, 'project_id', 'project_id');
+    }
+
+    /**
+     * Relasi ke Purchase Order spesifik (Poin 4 Mentor: Multi-PO per Proyek).
+     */
+    public function purchaseOrder()
+    {
+        return $this->belongsTo(PurchaseOrder::class, 'purchase_order_id');
     }
 
     public function getVendorAttribute(): ?string

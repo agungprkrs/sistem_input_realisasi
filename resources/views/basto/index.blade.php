@@ -707,7 +707,7 @@
             <button type="button" onclick="cetakLaporanBasto()" class="btn btn-outline-secondary btn-sm fw-semibold rounded-3 px-3 py-2 shadow-xs d-print-none">
                 <i class="bi bi-printer me-1"></i> Cetak Rekap BASTO
             </button>
-            @if(auth()->user()->hasRole(['dmo', 'admin']))
+            @if(auth()->user()->hasRole('dmo'))
             <a href="{{ route('basto.create') }}" class="btn btn-primary btn-sm fw-bold rounded-3 px-3.5 py-2 shadow-sm btn-action-animated d-print-none">
                 <i class="bi bi-plus-lg me-1"></i> Buat Draf BASTO (Upload PDF)
             </a>
@@ -1567,8 +1567,8 @@
                             <label class="form-label fw-bold text-dark small mb-1">
                                 <i class="bi bi-cloud-arrow-up-fill text-primary me-1"></i> Unggah Berkas Fisik Pengganti / Revisi <span class="text-danger">*</span>
                             </label>
-                            <input type="file" name="attachment_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.webp" required>
-                            <div class="form-text text-muted" style="font-size:0.75rem;">Format diperbolehkan: PDF, JPG, PNG, WebP. Ukuran maks: 10MB. Pastikan tanda tangan & cap basah terbaca jelas.</div>
+                            <input type="file" name="attachment_file" class="form-control" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.webp,.zip,.rar" required>
+                            <div class="form-text text-muted" style="font-size:0.75rem;">Format diperbolehkan: PDF, Word (DOC/DOCX), Excel (XLS/XLSX), Gambar, ZIP, RAR. Ukuran maks: 25MB. Pastikan berkas fisik terbaca jelas.</div>
                         </div>
 
                         <div class="mb-2">
