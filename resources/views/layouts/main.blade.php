@@ -1220,6 +1220,11 @@
                         <i class="bi bi-speedometer2"></i>
                         <span>Dashboard Supervised</span>
                     </a>
+                    <a href="{{ route('procurement.orders') }}"
+                       class="nav-link {{ request()->routeIs('procurement.orders*') ? 'active' : '' }}">
+                        <i class="bi bi-file-earmark-ruled-fill"></i>
+                        <span>PO / SPK Pengadaan</span>
+                    </a>
                     <a href="{{ route('basto.index') }}"
                        class="nav-link {{ request()->routeIs('basto.*') ? 'active' : '' }}">
                         <i class="bi bi-clipboard2-check"></i>
@@ -1237,6 +1242,11 @@
                        class="nav-link {{ request()->routeIs('realisasi.index') || request()->routeIs('realisasi.show') ? 'active' : '' }}">
                         <i class="bi bi-table"></i>
                         <span>Realisasi Proyek Saya</span>
+                    </a>
+                    <a href="{{ route('realisasi.create') }}"
+                       class="nav-link {{ request()->routeIs('realisasi.create') ? 'active' : '' }}">
+                        <i class="bi bi-plus-circle"></i>
+                        <span>Tambah Realisasi</span>
                     </a>
                     <a href="{{ route('prognosa.index') }}"
                        class="nav-link {{ request()->routeIs('prognosa.*') ? 'active' : '' }}">
@@ -1264,11 +1274,16 @@
                 {{-- 4. QUALITY CONTROL ROLE (qc & qc2: Inspeksi Mutu & Validasi BASTO)     --}}
                 {{-- ====================================================================== --}}
                 @if(auth()->user()->hasRole('osm_qc'))
-                    <div class="nav-section-title">Quality Assurance</div>
+                    <div class="nav-section-title">Quality Assurance &amp; Operasional</div>
                     <a href="{{ route('dashboard') }}"
                        class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
                         <i class="bi bi-speedometer2"></i>
                         <span>Dashboard Mutu QC</span>
+                    </a>
+                    <a href="{{ route('procurement.orders') }}"
+                       class="nav-link {{ request()->routeIs('procurement.orders*') ? 'active' : '' }}">
+                        <i class="bi bi-file-earmark-ruled-fill"></i>
+                        <span>PO / SPK Pengadaan</span>
                     </a>
                     <a href="{{ route('basto.index') }}"
                        class="nav-link {{ request()->routeIs('basto.*') ? 'active' : '' }}">
@@ -1278,10 +1293,20 @@
                             <span class="badge bg-warning text-dark rounded-pill ms-auto" style="font-size:0.65rem;">{{ $qcPendingBasto }} Antrean</span>
                         @endif
                     </a>
+                    <a href="{{ route('basto.create') }}"
+                       class="nav-link {{ request()->routeIs('basto.create') ? 'active' : '' }}">
+                        <i class="bi bi-clipboard2-plus"></i>
+                        <span>Buat BASTO (Upload PDF)</span>
+                    </a>
                     <a href="{{ route('realisasi.index') }}"
                        class="nav-link {{ request()->routeIs('realisasi.index') || request()->routeIs('realisasi.show') ? 'active' : '' }}">
                         <i class="bi bi-table"></i>
                         <span>Data Realisasi Lapangan</span>
+                    </a>
+                    <a href="{{ route('realisasi.create') }}"
+                       class="nav-link {{ request()->routeIs('realisasi.create') ? 'active' : '' }}">
+                        <i class="bi bi-plus-circle"></i>
+                        <span>Tambah Realisasi</span>
                     </a>
                     {{-- Work Order disembunyikan sementara sesuai arahan user --}}
                     @if(config('app.show_work_order', false))
@@ -1478,6 +1503,87 @@
                             }
                         } catch (\Exception $e) {}
                     }
+
+                    // Notifikasi Pembaruan Amandemen Kontrak & Amandemen PO (Transparansi Antar-Role)
+                    try {
+                        $isSM = $user->hasRole('osm_service_manager') && !$user->hasRole('admin');
+                        $smSupervisedNames = $isSM ? (method_exists($user, 'getSupervisedServiceManagers') ? $user->getSupervisedServiceManagers() : []) : [];
+
+                        // 1. Amandemen Kontrak Baru
+                        $recentKontrakAmd = \App\Models\KontrakAddendum::with(['kontrak', 'createdBy'])
+                            ->where('created_at', '>=', now()->subDays(7))
+                            ->where('dmo_user_id', '!=', $user->id)
+                            ->orderBy('created_at', 'desc')
+                            ->limit(4)
+                            ->get();
+
+                        foreach ($recentKontrakAmd as $ka) {
+                            if ($isSM) {
+                                $projSm = strtoupper(trim($ka->kontrak?->service_manager ?? ''));
+                                $uName = strtoupper(trim($user->name));
+                                $uUname = strtoupper(trim($user->username));
+                                $isSupervised = in_array($projSm, $smSupervisedNames) || $projSm === $uName || $projSm === $uUname || $ka->sm_user_id === $user->id;
+                                if (!$isSupervised) continue;
+                            }
+
+                            $cName = $ka->createdBy ? $ka->createdBy->name : 'Staf';
+                            $cRole = strtoupper($ka->createdBy ? ($ka->createdBy->role ?? 'USER') : 'USER');
+                            $cRoleLabel = match(strtolower($cRole)) {
+                                'osm_service_manager' => 'SM',
+                                'osm_qc'              => 'QC',
+                                'dmo'                 => 'DMO',
+                                'procurement'         => 'PROC',
+                                default               => $cRole
+                            };
+
+                            $notifList[] = [
+                                'icon'  => 'bi-file-earmark-diff-fill text-success',
+                                'title' => "Amandemen Kontrak: {$ka->project_id}",
+                                'desc'  => "Oleh {$cName} ({$cRoleLabel}): No. {$ka->addendum_number}",
+                                'url'   => route('admin.master-data.index', ['tab' => 'projects', 'search' => $ka->project_id]),
+                                'time'  => $ka->created_at ? $ka->created_at->diffForHumans() : 'Baru'
+                            ];
+                        }
+
+                        // 2. Amandemen PO Baru
+                        $recentPoAmd = \App\Models\PurchaseOrderAddendum::with(['purchaseOrder', 'createdBy'])
+                            ->where('created_at', '>=', now()->subDays(7))
+                            ->where('created_by_user_id', '!=', $user->id)
+                            ->orderBy('created_at', 'desc')
+                            ->limit(4)
+                            ->get();
+
+                        foreach ($recentPoAmd as $poa) {
+                            $po = $poa->purchaseOrder;
+                            if ($isSM && $po) {
+                                $proj = \App\Models\Kontrak::where('project_id', $po->project_id)->first();
+                                $projSm = strtoupper(trim($proj?->service_manager ?? ''));
+                                $uName = strtoupper(trim($user->name));
+                                $uUname = strtoupper(trim($user->username));
+                                $isSupervised = in_array($projSm, $smSupervisedNames) || $projSm === $uName || $projSm === $uUname;
+                                if (!$isSupervised) continue;
+                            }
+
+                            $poCName = $poa->createdBy ? $poa->createdBy->name : 'Staf';
+                            $poCRole = strtoupper($poa->createdBy ? ($poa->createdBy->role ?? 'USER') : 'USER');
+                            $poCRoleLabel = match(strtolower($poCRole)) {
+                                'osm_service_manager' => 'SM',
+                                'osm_qc'              => 'QC',
+                                'dmo'                 => 'DMO',
+                                'procurement'         => 'PROC',
+                                default               => $poCRole
+                            };
+                            $poNum = $po ? $po->po_number : '-';
+
+                            $notifList[] = [
+                                'icon'  => 'bi-cart-check-fill text-primary',
+                                'title' => "Amandemen PO: {$poNum}",
+                                'desc'  => "Oleh {$poCName} ({$poCRoleLabel}): No. {$poa->addendum_number}",
+                                'url'   => route('procurement.orders', ['search' => $poNum]),
+                                'time'  => $poa->created_at ? $poa->created_at->diffForHumans() : 'Baru'
+                            ];
+                        }
+                    } catch (\Exception $e) {}
 
                     $notifCount = count($notifList);
                     $roleBadges = [

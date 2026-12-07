@@ -82,6 +82,11 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('admin')->group(function () {
         Route::get('/master-data', [MasterDataController::class, 'index'])->name('admin.master-data.index')->middleware('role:admin,dmo,osm_service_manager,osm_qc');
 
+        // Pengajuan Addendum Kontrak oleh DMO, QC, dan Service Manager
+        Route::post('/master-data/projects/{projectId}/addendums', [ProjectAddendumController::class, 'store'])
+            ->name('admin.master-data.projects.addendum.store')
+            ->middleware('role:dmo,osm_qc,osm_service_manager');
+
         Route::middleware('role:admin,dmo')->group(function () {
             Route::post('/master-data/sync', [MasterDataController::class, 'sync'])->name('admin.master-data.sync');
             Route::post('/master-data/vendors', [MasterDataController::class, 'storeVendor'])->name('admin.master-data.vendors.store');
@@ -96,9 +101,6 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/master-data/projects', [MasterDataController::class, 'storeProject'])->name('admin.master-data.projects.store')->middleware('role:dmo');
             Route::put('/master-data/projects/{id}', [MasterDataController::class, 'updateProject'])->name('admin.master-data.projects.update')->middleware('role:dmo');
             Route::delete('/master-data/projects/{id}', [MasterDataController::class, 'deleteProject'])->name('admin.master-data.projects.delete')->middleware('role:dmo');
-
-            // Pengajuan Addendum Kontrak oleh DMO
-            Route::post('/master-data/projects/{projectId}/addendums', [ProjectAddendumController::class, 'store'])->name('admin.master-data.projects.addendum.store')->middleware('role:dmo');
         });
     });
 
@@ -151,8 +153,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/monitoring/invoice-vendor', [VendorInvoiceController::class, 'index'])->name('monitoring.invoice-vendor')->middleware('role:admin,dmo,procurement,osm_service_manager,osm_qc');
         Route::post('/monitoring/invoice-vendor/{id}/quick-update-status', [VendorInvoiceController::class, 'quickUpdateStatus'])->name('monitoring.invoice-vendor.update-status')->middleware('role:admin,dmo,procurement');
 
-        // Input & Kelola Detail Invoice Vendor (Admin, Procurement, DMO)
-        Route::middleware('role:admin,procurement,dmo')->group(function () {
+        // Input & Kelola Detail Invoice Vendor (Khusus Admin sesuai arahan Mentor)
+        Route::middleware('role:admin')->group(function () {
             Route::post('/invoice/scan', [InvoiceController::class, 'scan'])->name('invoice.scan');
             Route::get('/invoice/export', [InvoiceController::class, 'export'])->name('invoice.export');
             Route::get('/invoice/payment-upload', [InvoiceController::class, 'uploadPaymentForm'])->name('payment.upload');
@@ -166,25 +168,27 @@ Route::middleware(['auth'])->group(function () {
         // ---------------------------------------------------------------------
         // 4. PROCUREMENT HUB (PENGADAAN BARANG & JASA END-TO-END)
         // ---------------------------------------------------------------------
-        Route::prefix('procurement')->middleware('role:procurement,admin,dmo')->group(function () {
+        Route::prefix('procurement')->middleware('role:procurement,admin,dmo,osm_qc,osm_service_manager')->group(function () {
             Route::get('/dashboard', [ProcurementController::class, 'dashboard'])->name('procurement.dashboard');
             Route::get('/vendors', [ProcurementController::class, 'vendors'])->name('procurement.vendors');
             Route::get('/orders', [ProcurementController::class, 'orders'])->name('procurement.orders');
-            Route::post('/orders', [ProcurementController::class, 'storeOrder'])->name('procurement.orders.store');
-            Route::get('/verification', [ProcurementController::class, 'verification'])->name('procurement.verification');
-            Route::post('/verification/{id}/complete', [ProcurementController::class, 'completeVerification'])->name('procurement.verification.complete');
-            Route::post('/orders/{id}/verify', [ProcurementController::class, 'completeVerification'])->name('procurement.orders.verify');
+            Route::post('/orders', [ProcurementController::class, 'storeOrder'])->name('procurement.orders.store')->middleware('role:dmo,procurement,osm_qc,osm_service_manager');
+            Route::post('/orders/{id}/addendums', [ProcurementController::class, 'storeAddendum'])->name('procurement.orders.addendum.store')->middleware('role:dmo,procurement,osm_qc,osm_service_manager');
+            Route::get('/addendums/{id}/file', [ProcurementController::class, 'downloadAddendumFile'])->name('procurement.addendums.file');
+            Route::get('/verification', [ProcurementController::class, 'verification'])->name('procurement.verification')->middleware('role:procurement');
+            Route::post('/verification/{id}/complete', [ProcurementController::class, 'completeVerification'])->name('procurement.verification.complete')->middleware('role:procurement');
+            Route::post('/orders/{id}/verify', [ProcurementController::class, 'completeVerification'])->name('procurement.orders.verify')->middleware('role:procurement');
         });
 
         // ---------------------------------------------------------------------
         // 5. BASTO WORKFLOW (DMO, Service Manager, QC, Procurement, Admin)
         // ---------------------------------------------------------------------
         Route::post('/basto/batch-approve', [BastoController::class, 'batchApprove'])->name('basto.batch-approve')->middleware('role:osm_service_manager,admin');
-        Route::post('/basto/batch-submit', [BastoController::class, 'batchSubmit'])->name('basto.batch-submit')->middleware('role:dmo');
+        Route::post('/basto/batch-submit', [BastoController::class, 'batchSubmit'])->name('basto.batch-submit')->middleware('role:dmo,osm_qc');
         Route::get('/basto/{basto}/attachment', [BastoController::class, 'downloadAttachment'])->name('basto.attachment');
-        Route::post('/basto/{basto}/reupload-revision', [BastoController::class, 'reuploadRevision'])->name('basto.reupload-revision')->middleware('role:dmo');
+        Route::post('/basto/{basto}/reupload-revision', [BastoController::class, 'reuploadRevision'])->name('basto.reupload-revision')->middleware('role:dmo,osm_qc');
         Route::patch('/basto/{basto}/qc-verify', [BastoController::class, 'qcVerify'])->name('basto.qc-verify')->middleware('role:osm_qc,admin');
-        Route::patch('/basto/{basto}/submit', [BastoController::class, 'submitForReview'])->name('basto.submit')->middleware('role:dmo');
+        Route::patch('/basto/{basto}/submit', [BastoController::class, 'submitForReview'])->name('basto.submit')->middleware('role:dmo,osm_qc');
         Route::patch('/basto/{basto}/approve', [BastoController::class, 'approve'])->name('basto.approve')->middleware('role:osm_service_manager,admin');
         Route::patch('/basto/{basto}/reject', [BastoController::class, 'reject'])->name('basto.reject')->middleware('role:osm_service_manager,admin');
         Route::resource('basto', BastoController::class);

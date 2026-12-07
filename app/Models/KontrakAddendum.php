@@ -54,6 +54,11 @@ class KontrakAddendum extends Model
         return $this->belongsTo(User::class, 'dmo_user_id');
     }
 
+    public function createdBy()
+    {
+        return $this->belongsTo(User::class, 'dmo_user_id');
+    }
+
     public function smUser()
     {
         return $this->belongsTo(User::class, 'sm_user_id');

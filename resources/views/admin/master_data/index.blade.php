@@ -296,10 +296,10 @@
                                     @endif
                                 </td>
                                 <td class="text-center">
-                                    @if(auth()->user()->hasRole('dmo'))
-                                        <div class="d-inline-flex gap-1">
-                                            <button type="button" class="btn btn-outline-success btn-sm px-2 py-1 btn-open-addendum" 
-                                                    title="Tambah / Catat Addendum Resmi (Pagu / Waktu)"
+                                    <div class="d-inline-flex gap-1">
+                                        @if(auth()->user()->hasRole(['dmo', 'osm_qc', 'osm_service_manager']))
+                                            <button type="button" class="btn btn-outline-success btn-sm px-2.5 py-1 btn-open-addendum" 
+                                                    title="Input / Catat Amandemen Kontrak Resmi (Pagu / Waktu)"
                                                     data-project_id="{{ $p->project_id }}"
                                                     data-project_name="{{ $p->project_name }}"
                                                     data-pagu="{{ $pagu }}"
@@ -307,8 +307,10 @@
                                                     data-end_date="{{ $p->end_date ? $p->end_date->format('Y-m-d') : '' }}"
                                                     data-end_date_formatted="{{ $p->end_date ? $p->end_date->format('d/m/Y') : '—' }}"
                                                     data-action="{{ route('admin.master-data.projects.addendum.store', $p->project_id) }}">
-                                                <i class="bi bi-file-earmark-plus"></i>
+                                                <i class="bi bi-file-earmark-plus me-1"></i> + Addendum
                                             </button>
+                                        @endif
+                                        @if(auth()->user()->hasRole('dmo'))
                                             <button type="button" class="btn btn-outline-primary btn-sm px-2 py-1 btn-edit-project" 
                                                     title="Edit Data Proyek & Pagu"
                                                     data-id="{{ $p->id }}"
@@ -334,18 +336,18 @@
                                                     <i class="bi bi-trash"></i>
                                                 </button>
                                             </form>
-                                        </div>
-                                    @elseif(auth()->user()->hasRole('osm_service_manager'))
-                                        <button type="button" class="btn btn-outline-info btn-sm px-2 py-1 rounded-3" 
-                                                data-bs-toggle="modal" data-bs-target="#modalAddendumHistory{{ $p->id }}"
-                                                title="Lihat Detail & Riwayat Addendum Proyek">
-                                            <i class="bi bi-clock-history me-1"></i> Addendum
-                                        </button>
-                                    @else
-                                        <span class="badge bg-light text-muted border px-2 py-1" style="font-size: 0.7rem;">
-                                            <i class="bi bi-eye text-primary me-1"></i> Terpantau
-                                        </span>
-                                    @endif
+                                        @elseif(auth()->user()->hasRole(['osm_service_manager', 'osm_qc']))
+                                            <button type="button" class="btn btn-outline-info btn-sm px-2 py-1 rounded-3" 
+                                                    data-bs-toggle="modal" data-bs-target="#modalAddendumHistory{{ $p->id }}"
+                                                    title="Lihat Detail & Riwayat Addendum Proyek">
+                                                <i class="bi bi-clock-history me-1"></i> Riwayat
+                                            </button>
+                                        @else
+                                            <span class="badge bg-light text-muted border px-2 py-1" style="font-size: 0.7rem;">
+                                                <i class="bi bi-eye text-primary me-1"></i> Terpantau
+                                            </span>
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
                         @empty
@@ -1046,24 +1048,42 @@
         </div>
     </div>
 </div>
+@endif
 
-{{-- MODAL PENGAJUAN ADDENDUM KONTRAK (DMO) --}}
+@if(auth()->user()->hasRole(['dmo', 'osm_qc', 'osm_service_manager']))
+{{-- MODAL PENGAJUAN ADDENDUM KONTRAK (DMO, QC, SERVICE MANAGER) --}}
 <div class="modal fade" id="modalCreateAddendum" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow rounded-4 overflow-hidden">
             <form id="formCreateAddendum" method="POST" enctype="multipart/form-data">
                 @csrf
-                <div class="modal-header bg-success text-white py-3 px-4">
+                <div class="modal-header bg-success text-white py-3 px-4 d-flex align-items-center justify-content-between">
                     <div class="d-flex align-items-center gap-2">
                         <div class="rounded-circle bg-white text-success d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
                             <i class="bi bi-file-earmark-plus-fill fs-5"></i>
                         </div>
                         <div>
                             <h6 class="modal-title fw-bold mb-0 text-white">Pencatatan Addendum / Amandemen Kontrak Resmi</h6>
-                            <small class="text-white-50" style="font-size: 0.72rem;">DMO mencatatkan berkas addendum resmi. Pagu dan masa kontrak langsung diperbarui otomatis ke sistem.</small>
+                            <small class="text-white-50" style="font-size: 0.72rem;">DMO, QC, &amp; Service Manager mencatatkan berkas addendum resmi. Pagu dan masa kontrak langsung diperbarui otomatis ke sistem.</small>
                         </div>
                     </div>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    <div class="d-flex align-items-center gap-2">
+                        @php
+                            $curUser = auth()->user();
+                            $curRole = strtolower($curUser?->role ?? '');
+                            $curRoleLabel = match($curRole) {
+                                'osm_service_manager' => 'SERVICE MANAGER',
+                                'osm_qc'              => 'QC',
+                                'dmo'                 => 'DMO',
+                                'procurement'         => 'PROCUREMENT',
+                                default               => strtoupper($curUser?->role ?? 'USER')
+                            };
+                        @endphp
+                        <span class="badge bg-white text-success fw-bold px-3 py-1.5 rounded-pill shadow-xs" style="font-size: 0.75rem;">
+                            <i class="bi bi-person-badge-fill me-1"></i>Penginput: {{ $curUser?->name }} ({{ $curRoleLabel }})
+                        </span>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
                 </div>
                 <div class="modal-body p-4">
                     {{-- Proyek Header Card --}}
@@ -1229,7 +1249,7 @@
                                     <th class="text-end">Pagu Baru</th>
                                     <th>Jangka Waktu Baru</th>
                                     <th class="text-center">Status</th>
-                                    <th>Pengaju (DMO)</th>
+                                    <th>Diinput Oleh</th>
                                     <th class="text-center pe-3">Berkas</th>
                                 </tr>
                             </thead>
@@ -1266,8 +1286,31 @@
                                         @endif
                                     </td>
                                     <td>
-                                        <div class="fw-semibold text-dark">{{ $add->dmoUser?->name ?: 'DMO' }}</div>
-                                        <small class="text-muted" style="font-size: 0.68rem;">{{ $add->created_at->format('d/m/Y H:i') }}</small>
+                                        @php
+                                            $creator = $add->createdBy ?? $add->dmoUser;
+                                            $cRole = strtolower($creator->role ?? '');
+                                            $roleBadgeClass = match($cRole) {
+                                                'osm_service_manager' => 'background-color:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;',
+                                                'osm_qc'              => 'background-color:#ecfeff; color:#0e7490; border:1px solid #a5f3fc;',
+                                                'dmo'                 => 'background-color:#fef3c7; color:#92400e; border:1px solid #fde68a;',
+                                                'procurement'         => 'background-color:#ede9fe; color:#6d28d9; border:1px solid #ddd6fe;',
+                                                'admin'               => 'background-color:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1;',
+                                                default               => 'background-color:#f8fafc; color:#475569; border:1px solid #e2e8f0;'
+                                            };
+                                            $roleName = match($cRole) {
+                                                'osm_service_manager' => 'SERVICE MANAGER',
+                                                'osm_qc'              => 'QC',
+                                                'dmo'                 => 'DMO',
+                                                'procurement'         => 'PROCUREMENT',
+                                                'admin'               => 'ADMIN',
+                                                default               => strtoupper($creator->role ?? 'STAF')
+                                            };
+                                        @endphp
+                                        <div class="fw-bold text-dark">{{ $creator?->name ?: 'DMO' }}</div>
+                                        <span class="badge rounded-pill mt-0.5" style="{{ $roleBadgeClass }} font-size: 0.65rem;">
+                                            {{ $roleName }}
+                                        </span>
+                                        <div class="text-muted" style="font-size: 0.68rem;">{{ $add->created_at ? $add->created_at->format('d/m/Y H:i') : '' }}</div>
                                     </td>
                                     <td class="text-center pe-3">
                                         @if($add->file_surat_pdf)

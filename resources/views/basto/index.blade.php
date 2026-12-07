@@ -707,7 +707,7 @@
             <button type="button" onclick="cetakLaporanBasto()" class="btn btn-outline-secondary btn-sm fw-semibold rounded-3 px-3 py-2 shadow-xs d-print-none">
                 <i class="bi bi-printer me-1"></i> Cetak Rekap BASTO
             </button>
-            @if(auth()->user()->hasRole('dmo'))
+            @if(auth()->user()->hasRole(['dmo', 'osm_qc']))
             <a href="{{ route('basto.create') }}" class="btn btn-primary btn-sm fw-bold rounded-3 px-3.5 py-2 shadow-sm btn-action-animated d-print-none">
                 <i class="bi bi-plus-lg me-1"></i> Buat Draf BASTO (Upload PDF)
             </a>
@@ -719,7 +719,7 @@
         <table class="table table-hover table-sticky-header align-middle mb-0" style="font-size: 0.83rem;">
             <thead class="table-light text-uppercase text-secondary fw-bold border-bottom" style="font-size: 0.75rem;">
                 <tr>
-                    @if(auth()->user()->hasRole(['osm_service_manager', 'dmo', 'admin']))
+                    @if(auth()->user()->hasRole(['osm_service_manager', 'dmo', 'osm_qc', 'admin']))
                         <th class="ps-3 pe-0 text-center d-print-none" style="width: 40px;">
                             <input type="checkbox" id="selectAllBasto" class="form-check-input" title="Pilih Semua">
                         </th>
@@ -765,7 +765,7 @@
             <tbody>
                 @forelse($bastos as $index => $basto)
                 <tr class="stagger-row" style="--row-delay: {{ $index * 0.03 }}s;">
-                    @if(auth()->user()->hasRole(['osm_service_manager', 'dmo', 'admin']))
+                    @if(auth()->user()->hasRole(['osm_service_manager', 'dmo', 'osm_qc', 'admin']))
                         <td class="ps-3 pe-0 text-center d-print-none">
                             {{-- Checkbox Approve untuk SM / Admin --}}
                             @if($basto->status === 'submitted' && (auth()->user()->hasRole('osm_service_manager') || auth()->user()->hasRole('admin')) && ($basto->sm_user_id === auth()->id() || auth()->user()->hasRole('admin')))
@@ -776,8 +776,8 @@
                                         <input type="checkbox" class="form-check-input" disabled style="opacity: 0.35; cursor: not-allowed;">
                                     </span>
                                 @endif
-                            {{-- Checkbox Submit untuk DMO / Admin --}}
-                            @elseif($basto->status === 'draft' && (auth()->user()->hasRole('dmo') || auth()->user()->hasRole('admin')) && ($basto->dmo_user_id === auth()->id() || auth()->user()->hasRole('admin')))
+                            {{-- Checkbox Submit untuk DMO / QC / Admin --}}
+                            @elseif($basto->status === 'draft' && (auth()->user()->hasRole(['dmo', 'osm_qc', 'admin'])) && ($basto->dmo_user_id === auth()->id() || auth()->user()->hasRole('admin')))
                                 <input type="checkbox" name="basto_ids[]" value="{{ $basto->id }}" form="batchSubmitForm" class="form-check-input basto-checkbox basto-submit-cb" title="Pilih Draf BASTO untuk Diajukan ke SM">
                             @else
                                 <span class="text-muted opacity-25">—</span>
@@ -915,7 +915,7 @@
                                 </button>
                             @endif
 
-                            @if(auth()->user()->hasRole('admin') || (auth()->user()->hasRole('dmo') && $basto->status === 'draft'))
+                            @if(auth()->user()->hasRole('admin') || (auth()->user()->hasRole(['dmo', 'osm_qc']) && $basto->status === 'draft'))
                                 @if($basto->status === 'draft')
                                     <a href="{{ route('basto.edit', $basto->id) }}" class="btn btn-sm btn-light text-warning rounded-3 px-2 py-1 btn-action-animated" title="Edit"><i class="bi bi-pencil-fill"></i></a>
                                     <form action="{{ route('basto.submit', $basto->id) }}" method="POST" class="d-inline">
@@ -929,8 +929,8 @@
                                 </form>
                             @endif
 
-                            {{-- DMO Tindak Lanjut Revisi QC --}}
-                            @if(auth()->user()->hasRole(['dmo', 'admin']) && $basto->qc_status === 'revision_needed' && ($basto->dmo_user_id === auth()->id() || auth()->user()->hasRole('admin')))
+                            {{-- DMO & QC Tindak Lanjut Revisi Mutu --}}
+                            @if(auth()->user()->hasRole(['dmo', 'osm_qc', 'admin']) && $basto->qc_status === 'revision_needed' && ($basto->dmo_user_id === auth()->id() || auth()->user()->hasRole('admin')))
                                 <button type="button" class="btn btn-sm btn-warning text-dark fw-bold rounded-3 px-2.5 py-1 btn-action-animated shadow-sm" title="Unggah Berkas Revisi QC" data-bs-toggle="modal" data-bs-target="#reuploadModal{{ $basto->id }}">
                                     <i class="bi bi-arrow-repeat me-1"></i> Revisi
                                 </button>
@@ -956,7 +956,7 @@
                     <td colspan="7" class="text-center py-5 text-muted">
                         <i class="bi bi-clipboard2-x fs-2 d-block mb-2"></i>
                         Belum ada data BASTO.
-                        @if(auth()->user()->hasRole('dmo'))
+                        @if(auth()->user()->hasRole(['dmo', 'osm_qc']))
                             <a href="{{ route('basto.create') }}" class="d-block mt-2 text-decoration-none">Buat BASTO pertama →</a>
                         @endif
                     </td>

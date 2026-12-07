@@ -29,8 +29,7 @@ class InvoiceController extends Controller
     {
         $this->middleware('auth');
         $this->middleware('role:admin,procurement,dmo')->only(['index', 'show', 'export']);
-        $this->middleware('role:admin,procurement')->only(['create', 'store', 'edit', 'update', 'scan', 'storePayment', 'uploadPaymentForm', 'uploadPayment', 'downloadPaymentTemplate', 'updateFollowup']);
-        $this->middleware('role:admin')->only(['destroy']);
+        $this->middleware('role:admin')->only(['create', 'store', 'edit', 'update', 'scan', 'storePayment', 'uploadPaymentForm', 'uploadPayment', 'downloadPaymentTemplate', 'updateFollowup', 'destroy']);
     }
 
     /**

@@ -14,7 +14,7 @@ class ProjectAddendumController extends Controller
     public function __construct()
     {
         $this->middleware('auth');
-        $this->middleware('role:dmo')->only(['store']);
+        $this->middleware('role:dmo,osm_qc,osm_service_manager')->only(['store']);
         $this->middleware('role:osm_service_manager,admin')->only(['approve', 'reject']);
     }
 
@@ -127,7 +127,9 @@ class ProjectAddendumController extends Controller
         }
 
         // Catat ringkasan amandemen pada field catatan kontrak
-        $addendumNote = "Addendum {$addendum->addendum_number} (dicatat " . now()->format('d/m/Y') . "): " . $addendum->keterangan_alasan;
+        $authorName = auth()->user()->name ?? 'Staf';
+        $authorRole = strtoupper(auth()->user()->role ?? 'DMO');
+        $addendumNote = "Addendum {$addendum->addendum_number} (dicatat " . now()->format('d/m/Y') . " oleh {$authorName} [{$authorRole}]): " . $addendum->keterangan_alasan;
         $kontrak->amandemen = $kontrak->amandemen ? ($kontrak->amandemen . "\n" . $addendumNote) : $addendumNote;
         $kontrak->save();
 
@@ -137,7 +139,7 @@ class ProjectAddendumController extends Controller
             (string) $addendum->id,
             $oldKontrak,
             $kontrak->toArray(),
-            "DMO mencatat Addendum #{$addendum->addendum_number} untuk proyek {$kontrak->project_id}. Pagu resmi menjadi Rp " . number_format($kontrak->project_value, 0, ',', '.')
+            "{$authorRole} ({$authorName}) mencatat Addendum #{$addendum->addendum_number} untuk proyek {$kontrak->project_id}. Pagu resmi menjadi Rp " . number_format($kontrak->project_value, 0, ',', '.')
         );
 
         $smInfo = $kontrak->service_manager ? " (SM: {$kontrak->service_manager})" : "";

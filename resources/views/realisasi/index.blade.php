@@ -988,7 +988,7 @@
                                     <span class="badge bg-success-subtle text-success border border-success-subtle px-1.5 py-0.5 rounded-pill" style="font-size:0.6rem;" title="Dokumen BASTO fisik telah terbit untuk proyek ini">
                                         <i class="bi bi-patch-check-fill me-0.5"></i> BASTO
                                     </span>
-                                @elseif(auth()->user()->hasRole('dmo'))
+                                @elseif(auth()->user()->hasRole(['dmo', 'osm_qc']))
                                     <a href="{{ route('basto.create', ['project_id' => $r->project_id]) }}" class="badge bg-warning-subtle text-warning border border-warning-subtle px-1.5 py-0.5 rounded-pill text-decoration-none" style="font-size:0.6rem;" title="Belum ada berkas BASTO. Klik untuk buat BASTO!">
                                         <i class="bi bi-plus-circle me-0.5"></i> + BASTO
                                     </a>

@@ -38,7 +38,7 @@ class RealisasiController extends Controller
     public function __construct(RealisasiImportService $importService)
     {
         $this->importService = $importService;
-        $this->middleware('role:dmo,admin')->only(['create', 'store', 'edit', 'update', 'destroy']);
+        $this->middleware('role:dmo,admin,osm_qc,osm_service_manager')->only(['create', 'store', 'edit', 'update', 'destroy']);
     }
 
     // =========================================================================

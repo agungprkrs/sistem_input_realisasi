@@ -164,9 +164,9 @@ class RoleInterconnectionTest extends TestCase
         $responseStep7->assertSee($basto->basto_number);
         $responseStep7->assertSee('QC PASSED');
 
-        // ── STEP 8: Procurement & Admin Mencatat Invoice Vendor & Melakukan Pembayaran ──
+        // ── STEP 8: Admin Mencatat Invoice Vendor & Melakukan Pembayaran ──
         $invNumber = 'INV-E2E-' . time();
-        $responseStep8a = $this->actingAs($procurement)->post(route('invoice.store'), [
+        $responseStep8a = $this->actingAs($admin)->post(route('invoice.store'), [
             'invoice_number' => $invNumber,
             'project_id'     => $projectId,
             'customer'       => $vendorName,

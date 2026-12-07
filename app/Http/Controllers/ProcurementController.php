@@ -16,7 +16,9 @@ class ProcurementController extends Controller
     public function __construct()
     {
         $this->middleware('auth');
-        $this->middleware('role:procurement,admin,dmo');
+        $this->middleware('role:procurement,admin,dmo,osm_qc,osm_service_manager')->only(['dashboard', 'vendors', 'orders', 'downloadAddendumFile']);
+        $this->middleware('role:dmo,procurement,osm_qc,osm_service_manager')->only(['storeOrder', 'storeAddendum']);
+        $this->middleware('role:procurement')->only(['verification', 'completeVerification']);
     }
 
     /**
@@ -95,7 +97,7 @@ class ProcurementController extends Controller
     {
         $filters = $request->only(['search', 'status', 'project_id', 'vendor']);
 
-        $query = PurchaseOrder::with('createdBy');
+        $query = PurchaseOrder::with(['createdBy', 'addendums.createdBy']);
 
         if (!empty($filters['search'])) {
             $s = $filters['search'];
@@ -546,5 +548,169 @@ class ProcurementController extends Controller
         }
 
         return back()->with('success', "PO [{$po->po_number}] telah terverifikasi 3-Way Match secara sah! Seluruh pilar (PO, BASTO, Invoice) telah terpenuhi dan status tagihan vendor telah menjadi PAID (Selesai).");
+    }
+
+    /**
+     * Catat Amandemen / Addendum PO dan sinkronkan ke PO induk serta Prognosa.
+     */
+    public function storeAddendum(Request $request, $id)
+    {
+        $po = PurchaseOrder::with('prognosas')->findOrFail($id);
+
+        $request->validate([
+            'addendum_number'   => 'required|string|max:150',
+            'jenis_addendum'    => 'required|string|in:nilai_nominal,jadwal_termin,keduanya,lainnya',
+            'nominal_baru'      => 'nullable',
+            'effective_date'    => 'nullable|date',
+            'file_surat_pdf'    => 'nullable|file|mimes:pdf|max:10240',
+            'keterangan_alasan' => 'required|string|max:1000',
+            'schedules'         => 'nullable|array',
+        ], [
+            'addendum_number.required'   => 'Nomor Surat Addendum PO wajib diisi.',
+            'keterangan_alasan.required' => 'Keterangan dan alasan addendum PO wajib diisi.',
+            'file_surat_pdf.mimes'       => 'Berkas addendum harus berformat PDF.',
+            'file_surat_pdf.max'         => 'Ukuran file PDF maksimal 10 MB.',
+        ]);
+
+        $filePath = null;
+        if ($request->hasFile('file_surat_pdf')) {
+            $file = $request->file('file_surat_pdf');
+            $filename = 'PO_AMD_' . time() . '_' . preg_replace('/[^a-zA-Z0-9_\.-]/', '_', $file->getClientOriginalName());
+            $filePath = $file->storeAs('po_addendums', $filename, 'public');
+        }
+
+        $cleanNominal = function($v) {
+            if (is_null($v) || $v === '') return null;
+            $v = trim((string) $v);
+            $v = preg_replace('/[Rp\s]/i', '', $v);
+            $hasComma = strpos($v, ',') !== false;
+            $hasDot   = strpos($v, '.') !== false;
+            if ($hasComma && $hasDot) {
+                if (strrpos($v, ',') > strrpos($v, '.')) {
+                    $v = str_replace('.', '', $v); $v = str_replace(',', '.', $v);
+                } else { $v = str_replace(',', '', $v); }
+            } elseif ($hasComma) {
+                $v = str_replace(',', '.', $v);
+            } elseif ($hasDot && substr_count($v, '.') > 1) {
+                $v = str_replace('.', '', $v);
+            }
+            return is_numeric($v) ? (float) $v : null;
+        };
+
+        // Rincian jadwal termin jika ada
+        $processedSchedules = [];
+        $totalScheduleAmount = 0;
+        if ($request->has('schedules') && is_array($request->input('schedules'))) {
+            foreach ($request->input('schedules') as $sch) {
+                $nom = $cleanNominal($sch['nominal'] ?? 0);
+                if ($nom > 0) {
+                    $schPeriode = !empty($sch['prognosa_periode']) ? strtoupper(trim($sch['prognosa_periode'])) : 'JANUARI';
+                    $schTahun = !empty($sch['prognosa_tahun']) ? (int) $sch['prognosa_tahun'] : (int) date('Y');
+                    $processedSchedules[] = [
+                        'nominal'          => $nom,
+                        'prognosa_periode' => $schPeriode,
+                        'prognosa_tahun'   => $schTahun,
+                        'keterangan'       => !empty($sch['keterangan']) ? trim($sch['keterangan']) : null,
+                    ];
+                    $totalScheduleAmount += $nom;
+                }
+            }
+        }
+
+        // Tentukan nominal baru
+        $nominalBaru = $cleanNominal($request->input('nominal_baru'));
+        if (!empty($processedSchedules)) {
+            $nominalBaru = $totalScheduleAmount;
+        } elseif (is_null($nominalBaru)) {
+            $nominalBaru = (float) $po->po_amount;
+        }
+
+        // Simpan record Addendum PO
+        $addendum = \App\Models\PurchaseOrderAddendum::create([
+            'purchase_order_id'   => $po->id,
+            'addendum_number'     => trim($request->addendum_number),
+            'jenis_addendum'      => $request->jenis_addendum,
+            'nominal_sebelumnya'  => $po->po_amount,
+            'nominal_baru'        => $nominalBaru,
+            'effective_date'      => $request->effective_date ? $request->effective_date : now()->format('Y-m-d'),
+            'file_surat_pdf'      => $filePath,
+            'payment_schedules'   => !empty($processedSchedules) ? $processedSchedules : $po->payment_schedules,
+            'keterangan_alasan'   => trim($request->keterangan_alasan),
+            'created_by_user_id'  => auth()->id(),
+        ]);
+
+        // Update nilai PO induk
+        $updateData = ['po_amount' => $nominalBaru];
+        if (!empty($processedSchedules)) {
+            $updateData['payment_schedules'] = $processedSchedules;
+        }
+        $po->update($updateData);
+
+        // Sinkronisasi ke Prognosa
+        $satuanKerja = auth()->user()->hasRole('dmo') ? 'DMO' : (auth()->user()->hasRole('osm_service_manager') ? 'SERVICE_MANAGER' : (auth()->user()->hasRole('osm_qc') ? 'QC' : 'PENGADAAN'));
+
+        if (!empty($processedSchedules)) {
+            // Hapus prognosa lama yang terikat ke PO ini
+            Prognosa::where('po_id', $po->id)->delete();
+
+            // Buat ulang prognosa per schedule baru
+            foreach ($processedSchedules as $idx => $sch) {
+                $schNote = !empty($sch['keterangan']) ? " - " . $sch['keterangan'] : "";
+                Prognosa::create([
+                    'project_id'       => $po->project_id,
+                    'project_name'     => $po->project_name,
+                    'activity'         => $po->po_title,
+                    'satuan_kerja'     => $satuanKerja,
+                    'pic'              => auth()->user()->name,
+                    'prognosa_biaya'   => $sch['nominal'],
+                    'periode'          => $sch['prognosa_periode'],
+                    'partner'          => $po->vendor_name,
+                    'keterangan'       => "PO #{$po->po_number} (Addendum: {$addendum->addendum_number} Termin " . ($idx + 1) . " - {$sch['prognosa_periode']} {$sch['prognosa_tahun']}{$schNote})",
+                    'tahun_original'   => $sch['prognosa_tahun'],
+                    'tahun_normalized' => $sch['prognosa_tahun'],
+                    'data_source'      => 'procurement_po',
+                    'po_id'            => $po->id,
+                    'is_overridden'    => false,
+                ]);
+            }
+        } elseif ($nominalBaru != $addendum->nominal_sebelumnya) {
+            // Jika OTC atau tidak ada jadwal baru, update nominal prognosa yang ada
+            $existingPrognosa = Prognosa::where('po_id', $po->id)->first();
+            if ($existingPrognosa) {
+                $existingPrognosa->update([
+                    'prognosa_biaya' => $nominalBaru,
+                    'keterangan'     => $existingPrognosa->keterangan . " [Addendum: {$addendum->addendum_number}]",
+                ]);
+            }
+        }
+
+        if (class_exists(\App\Models\ActivityLog::class)) {
+            \App\Models\ActivityLog::create([
+                'user_id'     => auth()->id(),
+                'action'      => 'ADDENDUM_PO',
+                'module'      => 'procurement',
+                'record_id'   => (string) $addendum->id,
+                'description' => auth()->user()->name . " (" . strtoupper(auth()->user()->role ?? 'USER') . ") mencatatkan Addendum PO #{$addendum->addendum_number} untuk PO {$po->po_number} (Nominal Baru: Rp " . number_format($nominalBaru, 0, ',', '.') . ")",
+                'ip_address'  => $request->ip(),
+                'user_agent'  => $request->userAgent(),
+            ]);
+        }
+
+        return redirect()->route('procurement.orders')
+            ->with('success', "Amandemen PO [{$addendum->addendum_number}] berhasil disimpan. Nilai PO dan Prognosa otomatis diperbarui.");
+    }
+
+    /**
+     * Unduh berkas PDF Addendum PO.
+     */
+    public function downloadAddendumFile($id)
+    {
+        $addendum = \App\Models\PurchaseOrderAddendum::findOrFail($id);
+
+        if (!$addendum->file_surat_pdf || !\Illuminate\Support\Facades\Storage::disk('public')->exists($addendum->file_surat_pdf)) {
+            return back()->with('error', 'Berkas PDF Addendum PO tidak ditemukan pada penyimpanan server.');
+        }
+
+        return \Illuminate\Support\Facades\Storage::disk('public')->download($addendum->file_surat_pdf, 'Addendum_' . str_replace('/', '_', $addendum->addendum_number) . '.pdf');
     }
 }

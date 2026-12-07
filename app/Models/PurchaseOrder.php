@@ -73,6 +73,11 @@ class PurchaseOrder extends Model
         return $this->hasMany(Invoice::class, 'purchase_order_id');
     }
 
+    public function addendums()
+    {
+        return $this->hasMany(PurchaseOrderAddendum::class, 'purchase_order_id')->orderBy('id', 'desc');
+    }
+
     /**
      * Accessor untuk badge class status PO.
      */

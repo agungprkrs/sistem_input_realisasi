@@ -453,7 +453,7 @@
                                         </div>
                                     @endif
 
-                                    @if(auth()->user()->hasRole(['dmo', 'admin']) && ($basto->dmo_user_id === auth()->id() || auth()->user()->hasRole('admin')))
+                                    @if(auth()->user()->hasRole(['dmo', 'osm_qc', 'admin']) && ($basto->dmo_user_id === auth()->id() || auth()->user()->hasRole('admin')))
                                     <div class="mt-3 text-end">
                                         <button type="button" class="btn btn-warning text-dark fw-bold rounded-pill px-4 shadow-sm" data-bs-toggle="modal" data-bs-target="#reuploadModal">
                                             <i class="bi bi-arrow-repeat me-1"></i> Tindak Lanjuti &amp; Unggah Berkas Revisi
@@ -497,13 +497,13 @@
                     @endif
 
                     {{-- DMO Re-upload Revision Button --}}
-                    @if(auth()->user()->hasRole(['dmo', 'admin']) && $basto->qc_status === 'revision_needed' && ($basto->dmo_user_id === auth()->id() || auth()->user()->hasRole('admin')))
+                    @if(auth()->user()->hasRole(['dmo', 'osm_qc', 'admin']) && $basto->qc_status === 'revision_needed' && ($basto->dmo_user_id === auth()->id() || auth()->user()->hasRole('admin')))
                         <button type="button" class="btn btn-warning text-dark fw-bold rounded-3 shadow-sm" data-bs-toggle="modal" data-bs-target="#reuploadModal">
                             <i class="bi bi-cloud-arrow-up-fill me-1"></i> Unggah Berkas Revisi ke QC
                         </button>
                     @endif
 
-                    @if(auth()->user()->hasRole('dmo') && $basto->status === 'draft')
+                    @if(auth()->user()->hasRole(['dmo', 'osm_qc']) && $basto->status === 'draft')
                         <a href="{{ route('basto.edit', $basto->id) }}" class="btn btn-outline-warning rounded-3"><i class="bi bi-pencil me-1"></i>Edit Draft</a>
                         <form action="{{ route('basto.submit', $basto->id) }}" method="POST" class="d-inline">
                             @csrf @method('PATCH')

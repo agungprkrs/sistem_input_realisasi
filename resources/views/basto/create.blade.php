@@ -19,7 +19,7 @@
                         <p class="text-muted small mb-0 mt-1">Lengkapi data BASTO operasional berikut. Data kontrak &amp; finansial akan terisi otomatis saat Anda memilih Project ID.</p>
                     </div>
                     <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2 rounded-pill fw-semibold fs-8">
-                        <i class="bi bi-shield-check me-1"></i>DMO Submission
+                        <i class="bi bi-shield-check me-1"></i>{{ auth()->user()->hasRole('osm_qc') ? 'QC Submission' : 'DMO Submission' }}
                     </span>
                 </div>
             </div>

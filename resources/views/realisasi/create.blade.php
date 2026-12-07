@@ -345,7 +345,7 @@
                                        id="pic" name="pic"
                                        value="{{ old('pic', auth()->user()->name) }}"
                                        placeholder="Nama PIC"
-                                       {{ auth()->user()->hasRole(['dmo', 'admin']) ? 'readonly' : '' }}
+                                       {{ auth()->user()->hasRole(['dmo', 'admin', 'osm_qc', 'osm_service_manager']) ? 'readonly' : '' }}
                                        style="text-transform:uppercase; font-weight:600;">
                                 @error('pic')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>

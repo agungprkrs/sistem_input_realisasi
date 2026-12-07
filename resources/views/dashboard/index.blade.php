@@ -665,7 +665,7 @@
                 </div>
             </div>
             <div class="d-flex align-items-center gap-2">
-                @if(auth()->user()->hasRole('dmo'))
+                @if(auth()->user()->hasRole(['dmo', 'osm_qc']))
                 <a href="{{ route('basto.create') }}" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold shadow-sm d-inline-flex align-items-center gap-1.5" style="font-size: 0.78rem;">
                     <i class="bi bi-plus-circle-fill"></i>
                     <span>Buat BASTO Baru</span>
