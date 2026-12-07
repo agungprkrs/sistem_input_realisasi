@@ -503,7 +503,7 @@
                         </button>
                     @endif
 
-                    @if(auth()->user()->hasRole(['dmo', 'osm_qc']) && $basto->status === 'draft')
+                    @if(auth()->user()->hasRole(['dmo', 'osm_qc', 'admin']) && $basto->status === 'draft')
                         <a href="{{ route('basto.edit', $basto->id) }}" class="btn btn-outline-warning rounded-3"><i class="bi bi-pencil me-1"></i>Edit Draft</a>
                         <form action="{{ route('basto.submit', $basto->id) }}" method="POST" class="d-inline">
                             @csrf @method('PATCH')

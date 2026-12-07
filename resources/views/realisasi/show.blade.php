@@ -494,7 +494,7 @@
         <div class="card">
             <div class="card-body">
                 <div class="d-grid gap-2">
-                    @if(auth()->user()->hasRole(['dmo', 'admin']))
+                    @if(auth()->user()->hasAccess('dmo'))
                         <a href="{{ route('realisasi.edit', $realisasi->id) }}" class="btn btn-warning text-dark">
                             <i class="bi bi-pencil-square me-2"></i>Edit Data Ini
                         </a>
@@ -502,7 +502,7 @@
                     <a href="{{ route('realisasi.index') }}" class="btn btn-outline-secondary">
                         <i class="bi bi-arrow-left me-2"></i>Kembali ke Daftar
                     </a>
-                    @if(auth()->user()->hasRole(['dmo', 'admin']))
+                    @if(auth()->user()->hasAccess('dmo'))
                         <hr class="my-1">
                         <form id="form-delete-show"
                               action="{{ route('realisasi.destroy', $realisasi->id) }}"

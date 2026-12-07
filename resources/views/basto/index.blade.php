@@ -681,7 +681,7 @@
 </div>
 @endif
 
-{{-- BATCH SUBMIT ACTION BAR (FOR DMO / ADMIN) --}}
+{{-- BATCH SUBMIT ACTION BAR (FOR DMO / SM / ADMIN) --}}
 @if(auth()->user()->hasRole(['dmo', 'admin']))
 <div id="batchSubmitActionBar" class="card border-0 shadow-sm rounded-4 mb-3 d-none" style="background: linear-gradient(135deg, #0d9488 0%, #115e59 100%);">
     <div class="card-body py-2.5 px-4 d-flex align-items-center justify-content-between text-white flex-wrap gap-2">
@@ -707,7 +707,7 @@
             <button type="button" onclick="cetakLaporanBasto()" class="btn btn-outline-secondary btn-sm fw-semibold rounded-3 px-3 py-2 shadow-xs d-print-none">
                 <i class="bi bi-printer me-1"></i> Cetak Rekap BASTO
             </button>
-            @if(auth()->user()->hasRole(['dmo', 'osm_qc']))
+            @if(auth()->user()->hasRole(['dmo', 'osm_qc', 'admin']))
             <a href="{{ route('basto.create') }}" class="btn btn-primary btn-sm fw-bold rounded-3 px-3.5 py-2 shadow-sm btn-action-animated d-print-none">
                 <i class="bi bi-plus-lg me-1"></i> Buat Draf BASTO (Upload PDF)
             </a>
@@ -915,7 +915,7 @@
                                 </button>
                             @endif
 
-                            @if(auth()->user()->hasRole('admin') || (auth()->user()->hasRole(['dmo', 'osm_qc']) && $basto->status === 'draft'))
+                            @if(auth()->user()->hasRole('admin') || (auth()->user()->hasRole(['dmo', 'osm_qc', 'admin']) && $basto->status === 'draft'))
                                 @if($basto->status === 'draft')
                                     <a href="{{ route('basto.edit', $basto->id) }}" class="btn btn-sm btn-light text-warning rounded-3 px-2 py-1 btn-action-animated" title="Edit"><i class="bi bi-pencil-fill"></i></a>
                                     <form action="{{ route('basto.submit', $basto->id) }}" method="POST" class="d-inline">
@@ -956,7 +956,7 @@
                     <td colspan="7" class="text-center py-5 text-muted">
                         <i class="bi bi-clipboard2-x fs-2 d-block mb-2"></i>
                         Belum ada data BASTO.
-                        @if(auth()->user()->hasRole(['dmo', 'osm_qc']))
+                        @if(auth()->user()->hasRole(['dmo', 'osm_qc', 'admin']))
                             <a href="{{ route('basto.create') }}" class="d-block mt-2 text-decoration-none">Buat BASTO pertama →</a>
                         @endif
                     </td>

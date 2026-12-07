@@ -29,7 +29,7 @@ class PrognosaController extends Controller
         $periodeOrder = ['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI',
                          'JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER'];
 
-        $isSM = auth()->check() && auth()->user()->hasRole('osm_service_manager');
+        $isSM = auth()->check() && auth()->user()->limitedToSupervisedProjects();
         $smProjects = null;
         if ($isSM) {
             $smNames = auth()->user()->getSupervisedServiceManagers();
@@ -371,7 +371,7 @@ class PrognosaController extends Controller
     {
         $tahun = (int) $request->get('tahun', date('Y'));
 
-        $isSM = auth()->check() && auth()->user()->hasRole('osm_service_manager');
+        $isSM = auth()->check() && auth()->user()->limitedToSupervisedProjects();
 
         if ($isSM) {
             $smNames = auth()->user()->getSupervisedServiceManagers();

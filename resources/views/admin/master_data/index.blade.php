@@ -111,7 +111,7 @@
                         <i class="bi bi-file-earmark-excel-fill text-success"></i>
                         <span>Ekspor Rekap Addendum</span>
                     </a>
-                    @if(auth()->user()->hasRole('dmo'))
+                    @if(auth()->user()->hasAccess('dmo'))
                         <button type="button" class="btn btn-primary btn-sm fw-bold rounded-3 shadow-sm d-inline-flex align-items-center gap-1.5" data-bs-toggle="modal" data-bs-target="#modalAddProject">
                             <i class="bi bi-plus-lg"></i>
                             <span>Daftarkan Proyek Baru</span>
@@ -297,7 +297,7 @@
                                 </td>
                                 <td class="text-center">
                                     <div class="d-inline-flex gap-1">
-                                        @if(auth()->user()->hasRole(['dmo', 'osm_qc', 'osm_service_manager']))
+                                        @if(auth()->user()->hasAccess(['dmo', 'osm_qc', 'osm_service_manager']))
                                             <button type="button" class="btn btn-outline-success btn-sm px-2.5 py-1 btn-open-addendum" 
                                                     title="Input / Catat Amandemen Kontrak Resmi (Pagu / Waktu)"
                                                     data-project_id="{{ $p->project_id }}"
@@ -310,7 +310,7 @@
                                                 <i class="bi bi-file-earmark-plus me-1"></i> + Addendum
                                             </button>
                                         @endif
-                                        @if(auth()->user()->hasRole('dmo'))
+                                        @if(auth()->user()->hasAccess('dmo'))
                                             <button type="button" class="btn btn-outline-primary btn-sm px-2 py-1 btn-edit-project" 
                                                     title="Edit Data Proyek & Pagu"
                                                     data-id="{{ $p->id }}"
@@ -336,17 +336,19 @@
                                                     <i class="bi bi-trash"></i>
                                                 </button>
                                             </form>
-                                        @elseif(auth()->user()->hasRole(['osm_service_manager', 'osm_qc']))
+                                        @endif
+                                        @if(auth()->user()->hasRole(['osm_service_manager', 'osm_qc', 'admin']))
                                             <button type="button" class="btn btn-outline-info btn-sm px-2 py-1 rounded-3" 
                                                     data-bs-toggle="modal" data-bs-target="#modalAddendumHistory{{ $p->id }}"
                                                     title="Lihat Detail & Riwayat Addendum Proyek">
                                                 <i class="bi bi-clock-history me-1"></i> Riwayat
                                             </button>
-                                        @else
+                                        @endif
+                                        @unless(auth()->user()->hasAccess('dmo') || auth()->user()->hasRole('osm_qc'))
                                             <span class="badge bg-light text-muted border px-2 py-1" style="font-size: 0.7rem;">
                                                 <i class="bi bi-eye text-primary me-1"></i> Terpantau
                                             </span>
-                                        @endif
+                                        @endunless
                                     </div>
                                 </td>
                             </tr>
@@ -814,7 +816,7 @@
     </div>
 </div>
 
-@if(auth()->user()->hasRole('dmo'))
+@if(auth()->user()->hasAccess('dmo'))
 {{-- MODAL ADD PROJECT --}}
 <div class="modal fade" id="modalAddProject" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
@@ -1050,8 +1052,8 @@
 </div>
 @endif
 
-@if(auth()->user()->hasRole(['dmo', 'osm_qc', 'osm_service_manager']))
-{{-- MODAL PENGAJUAN ADDENDUM KONTRAK (DMO, QC, SERVICE MANAGER) --}}
+@if(auth()->user()->hasAccess(['dmo', 'osm_qc', 'osm_service_manager']))
+{{-- MODAL PENGAJUAN ADDENDUM KONTRAK (DMO, QC, SERVICE MANAGER, ADMIN) --}}
 <div class="modal fade" id="modalCreateAddendum" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow rounded-4 overflow-hidden">

@@ -24,7 +24,7 @@ class CostKontrakController extends Controller
         $filters = $request->only(['search', 'service_manager', 'client', 'tahun', 'health_status']);
 
         $user = auth()->user();
-        $isSM = $user->hasRole('osm_service_manager');
+        $isSM = $user->limitedToSupervisedProjects();
 
         // Query Kontrak
         $query = Kontrak::query();

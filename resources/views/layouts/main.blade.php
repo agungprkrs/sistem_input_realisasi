@@ -1046,6 +1046,8 @@
                     @php
                         $isMonitoringActive = request()->routeIs('basto.*') || request()->routeIs('monitoring.*') || request()->routeIs('invoice.*');
                         $isDataActive       = request()->routeIs('realisasi.*') || request()->routeIs('admin.master-data.*') || request()->routeIs('prognosa.*') || request()->routeIs('dmo.import.history');
+                        $isPengadaanAdminActive = request()->routeIs('procurement.*') || request()->routeIs('basto.create') || request()->routeIs('work-order.*');
+                        $isSistemActiveAdmin    = request()->routeIs('admin.dashboard') || request()->routeIs('admin.users.*') || request()->routeIs('admin.period-locks.*') || request()->routeIs('audit.log');
                     @endphp
 
                     {{-- 1. Dashboard Utama --}}
@@ -1057,9 +1059,9 @@
                     </a>
 
                     {{-- 2. Accordion: Monitoring Kinerja --}}
-                    <div class="sidebar-accordion-header {{ $isMonitoringActive ? '' : 'collapsed' }}" 
-                         data-bs-toggle="collapse" 
-                         data-bs-target="#collapseMonitoring" 
+                    <div class="sidebar-accordion-header {{ $isMonitoringActive ? '' : 'collapsed' }}"
+                         data-bs-toggle="collapse"
+                         data-bs-target="#collapseMonitoring"
                          aria-expanded="{{ $isMonitoringActive ? 'true' : 'false' }}">
                         <span><i class="bi bi-pie-chart me-1.5 text-primary"></i> Monitoring Kinerja</span>
                         <i class="bi bi-chevron-down chevron-icon"></i>
@@ -1088,9 +1090,9 @@
                     </div>
 
                     {{-- 3. Accordion: Data & Finansial --}}
-                    <div class="sidebar-accordion-header {{ $isDataActive ? '' : 'collapsed' }}" 
-                         data-bs-toggle="collapse" 
-                         data-bs-target="#collapseData" 
+                    <div class="sidebar-accordion-header {{ $isDataActive ? '' : 'collapsed' }}"
+                         data-bs-toggle="collapse"
+                         data-bs-target="#collapseData"
                          aria-expanded="{{ $isDataActive ? 'true' : 'false' }}">
                         <span><i class="bi bi-database me-1.5 text-info"></i> Data &amp; Finansial</span>
                         <i class="bi bi-chevron-down chevron-icon"></i>
@@ -1125,6 +1127,81 @@
                            class="nav-link {{ request()->routeIs('prognosa.*') ? 'active' : '' }}">
                             <i class="bi bi-graph-up-arrow"></i>
                             <span>Prognosa &amp; Budget</span>
+                        </a>
+                    </div>
+
+                    {{-- 4. Accordion: Pengadaan & Dokumen (Admin memiliki akses penuh) --}}
+                    <div class="sidebar-accordion-header {{ $isPengadaanAdminActive ? '' : 'collapsed' }}"
+                         data-bs-toggle="collapse"
+                         data-bs-target="#collapsePengadaanAdmin"
+                         aria-expanded="{{ $isPengadaanAdminActive ? 'true' : 'false' }}">
+                        <span><i class="bi bi-cart-check me-1.5 text-success"></i> Pengadaan &amp; Dokumen</span>
+                        <i class="bi bi-chevron-down chevron-icon"></i>
+                    </div>
+                    <div class="collapse {{ $isPengadaanAdminActive ? 'show' : '' }} sidebar-accordion-body" id="collapsePengadaanAdmin">
+                        <a href="{{ route('procurement.dashboard') }}"
+                           class="nav-link {{ request()->routeIs('procurement.dashboard') ? 'active' : '' }}">
+                            <i class="bi bi-cart-check-fill"></i>
+                            <span>Dashboard Pengadaan</span>
+                        </a>
+                        <a href="{{ route('procurement.vendors') }}"
+                           class="nav-link {{ request()->routeIs('procurement.vendors') ? 'active' : '' }}">
+                            <i class="bi bi-buildings-fill"></i>
+                            <span>Direktori Rekanan Vendor</span>
+                        </a>
+                        <a href="{{ route('procurement.orders') }}"
+                           class="nav-link {{ request()->routeIs('procurement.orders*') ? 'active' : '' }}">
+                            <i class="bi bi-file-earmark-ruled-fill"></i>
+                            <span>PO / SPK Pengadaan</span>
+                        </a>
+                        <a href="{{ route('procurement.verification') }}"
+                           class="nav-link {{ request()->routeIs('procurement.verification') ? 'active' : '' }}">
+                            <i class="bi bi-shield-check"></i>
+                            <span>Verifikasi 3-Way Match</span>
+                        </a>
+                        <a href="{{ route('basto.create') }}"
+                           class="nav-link {{ request()->routeIs('basto.create') ? 'active' : '' }}">
+                            <i class="bi bi-clipboard2-plus"></i>
+                            <span>Buat BASTO (Upload PDF)</span>
+                        </a>
+                        {{-- Work Order disembunyikan sementara sesuai arahan user --}}
+                        @if(config('app.show_work_order', false))
+                        <a href="{{ route('work-order.index') }}"
+                           class="nav-link {{ request()->routeIs('work-order.*') ? 'active' : '' }}">
+                            <i class="bi bi-clipboard-check"></i>
+                            <span>Work Order</span>
+                        </a>
+                        @endif
+                    </div>
+
+                    {{-- 5. Accordion: Tata Kelola & Akun --}}
+                    <div class="sidebar-accordion-header {{ $isSistemActiveAdmin ? '' : 'collapsed' }}"
+                         data-bs-toggle="collapse"
+                         data-bs-target="#collapseSistemAdmin"
+                         aria-expanded="{{ $isSistemActiveAdmin ? 'true' : 'false' }}">
+                        <span><i class="bi bi-shield-lock me-1.5 text-warning"></i> Tata Kelola &amp; Akun</span>
+                        <i class="bi bi-chevron-down chevron-icon"></i>
+                    </div>
+                    <div class="collapse {{ $isSistemActiveAdmin ? 'show' : '' }} sidebar-accordion-body" id="collapseSistemAdmin">
+                        <a href="{{ route('admin.dashboard') }}"
+                           class="nav-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">
+                            <i class="bi bi-shield-lock-fill"></i>
+                            <span>User Management</span>
+                        </a>
+                        <a href="{{ route('admin.users.index') }}"
+                           class="nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}">
+                            <i class="bi bi-people-fill"></i>
+                            <span>Kelola Akun</span>
+                        </a>
+                        <a href="{{ route('admin.period-locks.index') }}"
+                           class="nav-link {{ request()->routeIs('admin.period-locks.*') ? 'active' : '' }}">
+                            <i class="bi bi-calendar2-check-fill"></i>
+                            <span>Kunci Periode</span>
+                        </a>
+                        <a href="{{ route('audit.log') }}"
+                           class="nav-link {{ request()->routeIs('audit.log') ? 'active' : '' }}">
+                            <i class="bi bi-shield-check"></i>
+                            <span>Audit Log</span>
                         </a>
                     </div>
                 @endif
@@ -1218,7 +1295,7 @@
                     <a href="{{ route('dashboard') }}"
                        class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
                         <i class="bi bi-speedometer2"></i>
-                        <span>Dashboard Supervised</span>
+                        <span>Dashboard Utama</span>
                     </a>
                     <a href="{{ route('procurement.orders') }}"
                        class="nav-link {{ request()->routeIs('procurement.orders*') ? 'active' : '' }}">
@@ -1235,18 +1312,28 @@
                     </a>
                     <a href="{{ route('admin.master-data.index', ['tab' => 'projects']) }}"
                        class="nav-link {{ request()->routeIs('admin.master-data.*') ? 'active' : '' }}">
-                        <i class="bi bi-file-earmark-diff"></i>
-                        <span>Informasi &amp; Riwayat Addendum</span>
+                        <i class="bi bi-briefcase-fill"></i>
+                        <span>Input &amp; Kelola Proyek</span>
                     </a>
                     <a href="{{ route('realisasi.index') }}"
                        class="nav-link {{ request()->routeIs('realisasi.index') || request()->routeIs('realisasi.show') ? 'active' : '' }}">
                         <i class="bi bi-table"></i>
-                        <span>Realisasi Proyek Saya</span>
+                        <span>Data Realisasi</span>
                     </a>
                     <a href="{{ route('realisasi.create') }}"
                        class="nav-link {{ request()->routeIs('realisasi.create') ? 'active' : '' }}">
                         <i class="bi bi-plus-circle"></i>
                         <span>Tambah Realisasi</span>
+                    </a>
+                    <a href="{{ route('realisasi.import.form') }}"
+                       class="nav-link {{ request()->routeIs('realisasi.import.*') ? 'active' : '' }}">
+                        <i class="bi bi-file-earmark-arrow-up"></i>
+                        <span>Import Realisasi Excel</span>
+                    </a>
+                    <a href="{{ route('dmo.import.history') }}"
+                       class="nav-link {{ request()->routeIs('dmo.import.history') ? 'active' : '' }}">
+                        <i class="bi bi-clock-history"></i>
+                        <span>Riwayat Import Log</span>
                     </a>
                     <a href="{{ route('prognosa.index') }}"
                        class="nav-link {{ request()->routeIs('prognosa.*') ? 'active' : '' }}">
@@ -1258,7 +1345,7 @@
                     <a href="{{ route('work-order.index') }}"
                        class="nav-link {{ request()->routeIs('work-order.*') ? 'active' : '' }}">
                         <i class="bi bi-clipboard-check"></i>
-                        <span>Work Order Proyek</span>
+                        <span>Work Order</span>
                     </a>
                     @endif
 
@@ -1267,6 +1354,11 @@
                        class="nav-link {{ request()->routeIs('monitoring.cost-kontrak') ? 'active' : '' }}">
                         <i class="bi bi-pie-chart-fill"></i>
                         <span>Monitoring Cost Kontrak</span>
+                    </a>
+                    <a href="{{ route('monitoring.invoice-vendor') }}"
+                       class="nav-link {{ request()->routeIs('monitoring.invoice-vendor') ? 'active' : '' }}">
+                        <i class="bi bi-receipt-cutoff"></i>
+                        <span>Monitoring Invoice Vendor</span>
                     </a>
                 @endif
 
@@ -1349,9 +1441,9 @@
                     @endphp
 
                     {{-- Accordion: Sistem & Tata Kelola (Dipindahkan ke QC) --}}
-                    <div class="sidebar-accordion-header {{ $isSistemActiveQC ? '' : 'collapsed' }} mt-2" 
-                         data-bs-toggle="collapse" 
-                         data-bs-target="#collapseSistemQC" 
+                    <div class="sidebar-accordion-header {{ $isSistemActiveQC ? '' : 'collapsed' }} mt-2"
+                         data-bs-toggle="collapse"
+                         data-bs-target="#collapseSistemQC"
                          aria-expanded="{{ $isSistemActiveQC ? 'true' : 'false' }}">
                         <span><i class="bi bi-shield-lock me-1.5 text-warning"></i> Tata Kelola &amp; Akun</span>
                         <i class="bi bi-chevron-down chevron-icon"></i>
@@ -1684,7 +1776,7 @@
                             </li>
                         @else
                             <li>
-                                <a class="dropdown-item py-2 px-3 d-flex align-items-center gap-2 fs-8" href="{{ route('dashboard') }}">
+                                <a class="dropdown-item py-2 px-3 d-flex align-items-center gap-2 fs-8" href="{{ route('standby.index') }}">
                                     <i class="bi bi-speedometer2 text-primary"></i> Dashboard Realisasi
                                 </a>
                             </li>
@@ -1717,8 +1809,8 @@
                     <div>
                         <div class="fw-bold text-dark fs-7">Mode Penyamaran Aktif (Impersonate Mode)</div>
                         <div class="text-muted fs-8">
-                            Anda sedang melihat sistem sebagai <strong>{{ auth()->user()->name }}</strong> 
-                            (Role: <span class="badge bg-dark text-white px-2 py-1">{{ strtoupper(auth()->user()->role) }}</span>). 
+                            Anda sedang melihat sistem sebagai <strong>{{ auth()->user()->name }}</strong>
+                            (Role: <span class="badge bg-dark text-white px-2 py-1">{{ strtoupper(auth()->user()->role) }}</span>).
                             Banner ini akan tetap tampil sampai Anda kembali ke akun Admin.
                         </div>
                     </div>
@@ -1976,7 +2068,7 @@
             const tables = document.querySelectorAll(tableSelector);
             if (tables.length === 0) return;
             const isCurrentlyCompact = tables[0].classList.contains('table-compact');
-            
+
             tables.forEach(tbl => {
                 if (isCurrentlyCompact) {
                     tbl.classList.remove('table-compact');

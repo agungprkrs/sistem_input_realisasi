@@ -24,7 +24,7 @@
             <a href="{{ route('procurement.dashboard') }}" class="btn btn-sm btn-outline-secondary">
                 <i class="bi bi-arrow-left me-1"></i> Dashboard Pengadaan
             </a>
-            @if(auth()->check() && auth()->user()->hasRole(['dmo', 'procurement', 'osm_qc', 'osm_service_manager']))
+            @if(auth()->check() && auth()->user()->hasAccess(['dmo', 'procurement', 'osm_qc', 'osm_service_manager']))
             <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modalCreatePO">
                 <i class="bi bi-plus-circle me-1"></i> Terbitkan PO Baru
             </button>
@@ -237,7 +237,7 @@
                                 <a href="{{ route('procurement.verification') }}" class="btn btn-xs btn-outline-success py-0 px-2" style="font-size: 0.72rem;" title="3-Way Match Check">
                                     <i class="bi bi-shield-check"></i>
                                 </a>
-                                @if(auth()->check() && auth()->user()->hasRole(['dmo', 'procurement', 'osm_qc', 'osm_service_manager']))
+                                @if(auth()->check() && auth()->user()->hasAccess(['dmo', 'procurement', 'osm_qc', 'osm_service_manager']))
                                 <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2 btn-open-addendum-modal"
                                     style="font-size: 0.72rem;"
                                     data-po-id="{{ $po->id }}"

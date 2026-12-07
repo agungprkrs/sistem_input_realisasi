@@ -32,7 +32,7 @@ class WorkOrderController extends Controller
 
         $query = WorkOrder::with(['assignedTo', 'createdBy'])->filter($filters);
 
-        $isSM = auth()->check() && auth()->user()->hasRole('osm_service_manager');
+        $isSM = auth()->check() && auth()->user()->limitedToSupervisedProjects();
         $smProjectIds = collect();
 
         // SM only sees WOs for their supervised projects

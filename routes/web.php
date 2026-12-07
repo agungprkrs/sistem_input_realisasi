@@ -97,7 +97,7 @@ Route::middleware(['auth'])->group(function () {
             Route::delete('/master-data/clients/{id}', [MasterDataController::class, 'deleteClient'])->name('admin.master-data.clients.delete');
             Route::post('/master-data/signers', [MasterDataController::class, 'updateSigners'])->name('admin.master-data.signers.update');
 
-            // Master Proyek & Pagu Kontrak — DIKUNCI KHUSUS ROLE DMO (Admin tidak input proyek)
+            // Master Proyek & Pagu Kontrak — role DMO (Admin akses penuh, Service Manager mewarisi akses DMO)
             Route::post('/master-data/projects', [MasterDataController::class, 'storeProject'])->name('admin.master-data.projects.store')->middleware('role:dmo');
             Route::put('/master-data/projects/{id}', [MasterDataController::class, 'updateProject'])->name('admin.master-data.projects.update')->middleware('role:dmo');
             Route::delete('/master-data/projects/{id}', [MasterDataController::class, 'deleteProject'])->name('admin.master-data.projects.delete')->middleware('role:dmo');
@@ -184,11 +184,11 @@ Route::middleware(['auth'])->group(function () {
         // 5. BASTO WORKFLOW (DMO, Service Manager, QC, Procurement, Admin)
         // ---------------------------------------------------------------------
         Route::post('/basto/batch-approve', [BastoController::class, 'batchApprove'])->name('basto.batch-approve')->middleware('role:osm_service_manager,admin');
-        Route::post('/basto/batch-submit', [BastoController::class, 'batchSubmit'])->name('basto.batch-submit')->middleware('role:dmo,osm_qc');
+        Route::post('/basto/batch-submit', [BastoController::class, 'batchSubmit'])->name('basto.batch-submit')->middleware('role:dmo,osm_qc,!osm_service_manager');
         Route::get('/basto/{basto}/attachment', [BastoController::class, 'downloadAttachment'])->name('basto.attachment');
-        Route::post('/basto/{basto}/reupload-revision', [BastoController::class, 'reuploadRevision'])->name('basto.reupload-revision')->middleware('role:dmo,osm_qc');
+        Route::post('/basto/{basto}/reupload-revision', [BastoController::class, 'reuploadRevision'])->name('basto.reupload-revision')->middleware('role:dmo,osm_qc,!osm_service_manager');
         Route::patch('/basto/{basto}/qc-verify', [BastoController::class, 'qcVerify'])->name('basto.qc-verify')->middleware('role:osm_qc,admin');
-        Route::patch('/basto/{basto}/submit', [BastoController::class, 'submitForReview'])->name('basto.submit')->middleware('role:dmo,osm_qc');
+        Route::patch('/basto/{basto}/submit', [BastoController::class, 'submitForReview'])->name('basto.submit')->middleware('role:dmo,osm_qc,!osm_service_manager');
         Route::patch('/basto/{basto}/approve', [BastoController::class, 'approve'])->name('basto.approve')->middleware('role:osm_service_manager,admin');
         Route::patch('/basto/{basto}/reject', [BastoController::class, 'reject'])->name('basto.reject')->middleware('role:osm_service_manager,admin');
         Route::resource('basto', BastoController::class);

@@ -632,8 +632,8 @@
 </div>
 @endif
 
-@if(auth()->check() && auth()->user()->hasRole(['dmo', 'admin']))
-{{-- DMO ACTION CENTER & OPERATIONAL COCKPIT --}}
+@if(auth()->check() && auth()->user()->hasAccess('dmo'))
+{{-- DMO ACTION CENTER & OPERATIONAL COCKPIT (DMO, Service Manager, Admin) --}}
 <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden" style="background: linear-gradient(135deg, #F8FAFC 0%, #EFF6FF 100%); border: 1px solid #E2E8F0 !important;">
     <div class="card-body p-3 p-md-4">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom border-light-subtle">
@@ -647,6 +647,11 @@
                             <h6 class="fw-bold text-dark mb-0 fs-6">Admin Action Center &amp; Operational Cockpit</h6>
                             <span class="badge rounded-pill" style="background: rgba(30, 41, 59, 0.1); color: #0F172A; font-weight: 700; font-size: 0.68rem; letter-spacing: 0.04em;">
                                 <i class="bi bi-shield-lock-fill me-1 text-primary"></i>ADMINISTRATOR
+                            </span>
+                        @elseif(auth()->user()->hasRole('osm_service_manager'))
+                            <h6 class="fw-bold text-dark mb-0 fs-6">Service Manager Action Center &amp; Operational Cockpit</h6>
+                            <span class="badge rounded-pill" style="background: rgba(2, 132, 199, 0.12); color: #0284C7; font-weight: 700; font-size: 0.68rem; letter-spacing: 0.04em;">
+                                <i class="bi bi-person-badge me-1"></i>SERVICE MANAGER
                             </span>
                         @else
                             <h6 class="fw-bold text-dark mb-0 fs-6">DMO Action Center &amp; Operational Cockpit</h6>
@@ -665,7 +670,7 @@
                 </div>
             </div>
             <div class="d-flex align-items-center gap-2">
-                @if(auth()->user()->hasRole(['dmo', 'osm_qc']))
+                @if(auth()->user()->hasAccess(['dmo', 'osm_qc']))
                 <a href="{{ route('basto.create') }}" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold shadow-sm d-inline-flex align-items-center gap-1.5" style="font-size: 0.78rem;">
                     <i class="bi bi-plus-circle-fill"></i>
                     <span>Buat BASTO Baru</span>
@@ -852,8 +857,8 @@
                 </div>
                 <div class="col-lg-2 col-md-6">
                     <label class="form-label">Service Manager / PIC</label>
-                    <select name="service_manager" class="form-select" {{ auth()->user()->hasRole(['osm_service_manager', 'sales']) ? 'disabled' : '' }}>
-                        @if(auth()->user()->hasRole(['osm_service_manager', 'sales']))
+                    <select name="service_manager" class="form-select" {{ auth()->user()->hasRole('sales') ? 'disabled' : '' }}>
+                        @if(auth()->user()->hasRole('sales'))
                             <option value="{{ auth()->user()->name }}" selected>{{ auth()->user()->name }}</option>
                         @else
                             <option value="">Semua SM &amp; PIC</option>
