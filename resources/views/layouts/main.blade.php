@@ -1059,9 +1059,9 @@
                     </a>
 
                     {{-- 2. Accordion: Monitoring Kinerja --}}
-                    <div class="sidebar-accordion-header {{ $isMonitoringActive ? '' : 'collapsed' }}" 
-                         data-bs-toggle="collapse" 
-                         data-bs-target="#collapseMonitoring" 
+                    <div class="sidebar-accordion-header {{ $isMonitoringActive ? '' : 'collapsed' }}"
+                         data-bs-toggle="collapse"
+                         data-bs-target="#collapseMonitoring"
                          aria-expanded="{{ $isMonitoringActive ? 'true' : 'false' }}">
                         <span><i class="bi bi-pie-chart me-1.5 text-primary"></i> Monitoring Kinerja</span>
                         <i class="bi bi-chevron-down chevron-icon"></i>
@@ -1090,9 +1090,9 @@
                     </div>
 
                     {{-- 3. Accordion: Data & Finansial --}}
-                    <div class="sidebar-accordion-header {{ $isDataActive ? '' : 'collapsed' }}" 
-                         data-bs-toggle="collapse" 
-                         data-bs-target="#collapseData" 
+                    <div class="sidebar-accordion-header {{ $isDataActive ? '' : 'collapsed' }}"
+                         data-bs-toggle="collapse"
+                         data-bs-target="#collapseData"
                          aria-expanded="{{ $isDataActive ? 'true' : 'false' }}">
                         <span><i class="bi bi-database me-1.5 text-info"></i> Data &amp; Finansial</span>
                         <i class="bi bi-chevron-down chevron-icon"></i>
@@ -1441,9 +1441,9 @@
                     @endphp
 
                     {{-- Accordion: Sistem & Tata Kelola (Dipindahkan ke QC) --}}
-                    <div class="sidebar-accordion-header {{ $isSistemActiveQC ? '' : 'collapsed' }} mt-2" 
-                         data-bs-toggle="collapse" 
-                         data-bs-target="#collapseSistemQC" 
+                    <div class="sidebar-accordion-header {{ $isSistemActiveQC ? '' : 'collapsed' }} mt-2"
+                         data-bs-toggle="collapse"
+                         data-bs-target="#collapseSistemQC"
                          aria-expanded="{{ $isSistemActiveQC ? 'true' : 'false' }}">
                         <span><i class="bi bi-shield-lock me-1.5 text-warning"></i> Tata Kelola &amp; Akun</span>
                         <i class="bi bi-chevron-down chevron-icon"></i>
@@ -1776,7 +1776,7 @@
                             </li>
                         @else
                             <li>
-                                <a class="dropdown-item py-2 px-3 d-flex align-items-center gap-2 fs-8" href="{{ route('dashboard') }}">
+                                <a class="dropdown-item py-2 px-3 d-flex align-items-center gap-2 fs-8" href="{{ route('standby.index') }}">
                                     <i class="bi bi-speedometer2 text-primary"></i> Dashboard Realisasi
                                 </a>
                             </li>
@@ -1809,8 +1809,8 @@
                     <div>
                         <div class="fw-bold text-dark fs-7">Mode Penyamaran Aktif (Impersonate Mode)</div>
                         <div class="text-muted fs-8">
-                            Anda sedang melihat sistem sebagai <strong>{{ auth()->user()->name }}</strong> 
-                            (Role: <span class="badge bg-dark text-white px-2 py-1">{{ strtoupper(auth()->user()->role) }}</span>). 
+                            Anda sedang melihat sistem sebagai <strong>{{ auth()->user()->name }}</strong>
+                            (Role: <span class="badge bg-dark text-white px-2 py-1">{{ strtoupper(auth()->user()->role) }}</span>).
                             Banner ini akan tetap tampil sampai Anda kembali ke akun Admin.
                         </div>
                     </div>
@@ -2068,7 +2068,7 @@
             const tables = document.querySelectorAll(tableSelector);
             if (tables.length === 0) return;
             const isCurrentlyCompact = tables[0].classList.contains('table-compact');
-            
+
             tables.forEach(tbl => {
                 if (isCurrentlyCompact) {
                     tbl.classList.remove('table-compact');
