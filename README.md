@@ -2,7 +2,7 @@
 
 ### Instalation
 ```
-git clone https://github.com/Dimss-W/Sistem-Input-Realisasi.git
+git clone https://github.com/agungprkrs/sistem_input_realisasi.git
 ```
 
 ### composer install
