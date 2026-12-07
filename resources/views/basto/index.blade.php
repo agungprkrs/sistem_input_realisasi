@@ -632,22 +632,6 @@
         <a href="{{ route('basto.index', ['tab' => 'rejected']) }}" class="btn btn-sm {{ $currentTab === 'rejected' ? 'btn-outline-danger fw-bold shadow-sm' : 'btn-white bg-white text-secondary border' }} rounded-pill px-3">
             <i class="bi bi-x-circle me-1"></i> Ditolak
         </a>
-        {{-- Tab berkas buatan sendiri (SM mewarisi akses DMO) --}}
-        <span class="text-secondary small fw-bold text-uppercase ms-2 me-1 d-none d-md-inline" style="font-size: 0.72rem; letter-spacing: 0.05em;">
-            <i class="bi bi-person-workspace text-primary me-1"></i> Berkas Saya:
-        </span>
-        <a href="{{ route('basto.index', ['tab' => 'revision_needed']) }}" class="btn btn-sm {{ $currentTab === 'revision_needed' ? 'btn-danger fw-bold shadow-sm' : 'btn-white bg-white text-secondary border' }} rounded-pill px-3">
-            <i class="bi bi-exclamation-triangle-fill text-warning me-1"></i> Perlu Revisi QC
-            @if(($dmoTabCounts['revision_needed'] ?? 0) > 0)
-                <span class="badge bg-danger text-white ms-1">{{ $dmoTabCounts['revision_needed'] }}</span>
-            @endif
-        </a>
-        <a href="{{ route('basto.index', ['tab' => 'dmo_draft']) }}" class="btn btn-sm {{ $currentTab === 'dmo_draft' ? 'btn-secondary text-white fw-bold shadow-sm' : 'btn-white bg-white text-secondary border' }} rounded-pill px-3">
-            <i class="bi bi-pencil-square me-1"></i> Draf Belum Diajukan
-            @if(($dmoTabCounts['draft'] ?? 0) > 0)
-                <span class="badge bg-secondary text-white ms-1">{{ $dmoTabCounts['draft'] }}</span>
-            @endif
-        </a>
     </div>
 @elseif($user->hasRole('osm_qc'))
     {{-- ROLE QC: Tab Antrean Verifikasi Mutu --}}
@@ -698,7 +682,7 @@
 @endif
 
 {{-- BATCH SUBMIT ACTION BAR (FOR DMO / SM / ADMIN) --}}
-@if(auth()->user()->hasAccess('dmo'))
+@if(auth()->user()->hasRole(['dmo', 'admin']))
 <div id="batchSubmitActionBar" class="card border-0 shadow-sm rounded-4 mb-3 d-none" style="background: linear-gradient(135deg, #0d9488 0%, #115e59 100%);">
     <div class="card-body py-2.5 px-4 d-flex align-items-center justify-content-between text-white flex-wrap gap-2">
         <div class="d-flex align-items-center gap-3">
@@ -723,7 +707,7 @@
             <button type="button" onclick="cetakLaporanBasto()" class="btn btn-outline-secondary btn-sm fw-semibold rounded-3 px-3 py-2 shadow-xs d-print-none">
                 <i class="bi bi-printer me-1"></i> Cetak Rekap BASTO
             </button>
-            @if(auth()->user()->hasAccess(['dmo', 'osm_qc']))
+            @if(auth()->user()->hasRole(['dmo', 'osm_qc', 'admin']))
             <a href="{{ route('basto.create') }}" class="btn btn-primary btn-sm fw-bold rounded-3 px-3.5 py-2 shadow-sm btn-action-animated d-print-none">
                 <i class="bi bi-plus-lg me-1"></i> Buat Draf BASTO (Upload PDF)
             </a>
@@ -793,7 +777,7 @@
                                     </span>
                                 @endif
                             {{-- Checkbox Submit untuk DMO / QC / Admin --}}
-                            @elseif($basto->status === 'draft' && (auth()->user()->hasAccess(['dmo', 'osm_qc'])) && ($basto->dmo_user_id === auth()->id() || auth()->user()->hasRole('admin')))
+                            @elseif($basto->status === 'draft' && (auth()->user()->hasRole(['dmo', 'osm_qc', 'admin'])) && ($basto->dmo_user_id === auth()->id() || auth()->user()->hasRole('admin')))
                                 <input type="checkbox" name="basto_ids[]" value="{{ $basto->id }}" form="batchSubmitForm" class="form-check-input basto-checkbox basto-submit-cb" title="Pilih Draf BASTO untuk Diajukan ke SM">
                             @else
                                 <span class="text-muted opacity-25">—</span>
@@ -931,7 +915,7 @@
                                 </button>
                             @endif
 
-                            @if(auth()->user()->hasRole('admin') || (auth()->user()->hasAccess(['dmo', 'osm_qc']) && $basto->status === 'draft'))
+                            @if(auth()->user()->hasRole('admin') || (auth()->user()->hasRole(['dmo', 'osm_qc', 'admin']) && $basto->status === 'draft'))
                                 @if($basto->status === 'draft')
                                     <a href="{{ route('basto.edit', $basto->id) }}" class="btn btn-sm btn-light text-warning rounded-3 px-2 py-1 btn-action-animated" title="Edit"><i class="bi bi-pencil-fill"></i></a>
                                     <form action="{{ route('basto.submit', $basto->id) }}" method="POST" class="d-inline">
@@ -946,7 +930,7 @@
                             @endif
 
                             {{-- DMO & QC Tindak Lanjut Revisi Mutu --}}
-                            @if(auth()->user()->hasAccess(['dmo', 'osm_qc']) && $basto->qc_status === 'revision_needed' && ($basto->dmo_user_id === auth()->id() || auth()->user()->hasRole('admin')))
+                            @if(auth()->user()->hasRole(['dmo', 'osm_qc', 'admin']) && $basto->qc_status === 'revision_needed' && ($basto->dmo_user_id === auth()->id() || auth()->user()->hasRole('admin')))
                                 <button type="button" class="btn btn-sm btn-warning text-dark fw-bold rounded-3 px-2.5 py-1 btn-action-animated shadow-sm" title="Unggah Berkas Revisi QC" data-bs-toggle="modal" data-bs-target="#reuploadModal{{ $basto->id }}">
                                     <i class="bi bi-arrow-repeat me-1"></i> Revisi
                                 </button>
@@ -972,7 +956,7 @@
                     <td colspan="7" class="text-center py-5 text-muted">
                         <i class="bi bi-clipboard2-x fs-2 d-block mb-2"></i>
                         Belum ada data BASTO.
-                        @if(auth()->user()->hasAccess(['dmo', 'osm_qc']))
+                        @if(auth()->user()->hasRole(['dmo', 'osm_qc', 'admin']))
                             <a href="{{ route('basto.create') }}" class="d-block mt-2 text-decoration-none">Buat BASTO pertama →</a>
                         @endif
                     </td>
@@ -1530,7 +1514,7 @@
     @endif
 
     {{-- MODAL UNGGAH REVISI BASTO (DMO ACTION) --}}
-    @if(auth()->user()->hasAccess('dmo') && $basto->qc_status === 'revision_needed' && ($basto->dmo_user_id === auth()->id() || auth()->user()->hasRole('admin')))
+    @if(auth()->user()->hasRole(['dmo', 'admin']) && $basto->qc_status === 'revision_needed' && ($basto->dmo_user_id === auth()->id() || auth()->user()->hasRole('admin')))
     <div class="modal fade" id="reuploadModal{{ $basto->id }}" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">

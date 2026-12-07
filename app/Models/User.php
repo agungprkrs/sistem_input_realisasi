@@ -95,6 +95,19 @@ class User extends Authenticatable
     }
 
     /**
+     * Apakah tampilan data user dibatasi hanya pada proyek yang ia supervisi.
+     *
+     * Service Manager kini melihat SEMUA proyek, jadi selalu false. Untuk
+     * membatasi kembali SM ke proyek binaannya, ubah menjadi:
+     *     return $this->hasRole('osm_service_manager');
+     * (Hak persetujuan/approve tetap terikat pada penugasan masing-masing SM.)
+     */
+    public function limitedToSupervisedProjects(): bool
+    {
+        return false;
+    }
+
+    /**
      * Cek apakah user aktif.
      */
     public function isActive(): bool

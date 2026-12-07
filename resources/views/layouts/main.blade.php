@@ -1295,7 +1295,7 @@
                     <a href="{{ route('dashboard') }}"
                        class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
                         <i class="bi bi-speedometer2"></i>
-                        <span>Dashboard Supervised</span>
+                        <span>Dashboard Utama</span>
                     </a>
                     <a href="{{ route('procurement.orders') }}"
                        class="nav-link {{ request()->routeIs('procurement.orders*') ? 'active' : '' }}">
@@ -1318,7 +1318,7 @@
                     <a href="{{ route('realisasi.index') }}"
                        class="nav-link {{ request()->routeIs('realisasi.index') || request()->routeIs('realisasi.show') ? 'active' : '' }}">
                         <i class="bi bi-table"></i>
-                        <span>Realisasi Proyek Saya</span>
+                        <span>Data Realisasi</span>
                     </a>
                     <a href="{{ route('realisasi.create') }}"
                        class="nav-link {{ request()->routeIs('realisasi.create') ? 'active' : '' }}">
@@ -1335,11 +1335,6 @@
                         <i class="bi bi-clock-history"></i>
                         <span>Riwayat Import Log</span>
                     </a>
-                    <a href="{{ route('basto.create') }}"
-                       class="nav-link {{ request()->routeIs('basto.create') ? 'active' : '' }}">
-                        <i class="bi bi-clipboard2-plus"></i>
-                        <span>Buat BASTO (Upload PDF)</span>
-                    </a>
                     <a href="{{ route('prognosa.index') }}"
                        class="nav-link {{ request()->routeIs('prognosa.*') ? 'active' : '' }}">
                         <i class="bi bi-graph-up-arrow"></i>
@@ -1350,7 +1345,7 @@
                     <a href="{{ route('work-order.index') }}"
                        class="nav-link {{ request()->routeIs('work-order.*') ? 'active' : '' }}">
                         <i class="bi bi-clipboard-check"></i>
-                        <span>Work Order Proyek</span>
+                        <span>Work Order</span>
                     </a>
                     @endif
 
@@ -1574,7 +1569,7 @@
                             ];
                         }
                     }
-                    if ($user->hasAccess('dmo')) {
+                    if ($user->hasRole(['dmo', 'admin'])) {
                         $rejectedB = \App\Models\Basto::where('status', 'rejected')->limit(2)->get();
                         foreach ($rejectedB as $rb) {
                             $notifList[] = [
@@ -1832,9 +1827,9 @@
         {{-- DMO Alert Banner: BASTO Perlu Tindak Lanjut Revisi QC --}}
         @php
             $dmoGlobalRevisions = 0;
-            if (auth()->check() && auth()->user()->hasAccess('dmo')) {
+            if (auth()->check() && auth()->user()->hasRole(['dmo', 'admin'])) {
                 $revQuery = \App\Models\Basto::where('qc_status', 'revision_needed');
-                if (auth()->user()->hasRole(['dmo', 'osm_service_manager'])) {
+                if (auth()->user()->hasRole('dmo')) {
                     $revQuery->where('dmo_user_id', auth()->id());
                 }
                 $dmoGlobalRevisions = $revQuery->count();

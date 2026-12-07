@@ -857,8 +857,8 @@
                 </div>
                 <div class="col-lg-2 col-md-6">
                     <label class="form-label">Service Manager / PIC</label>
-                    <select name="service_manager" class="form-select" {{ auth()->user()->hasRole(['osm_service_manager', 'sales']) ? 'disabled' : '' }}>
-                        @if(auth()->user()->hasRole(['osm_service_manager', 'sales']))
+                    <select name="service_manager" class="form-select" {{ auth()->user()->hasRole('sales') ? 'disabled' : '' }}>
+                        @if(auth()->user()->hasRole('sales'))
                             <option value="{{ auth()->user()->name }}" selected>{{ auth()->user()->name }}</option>
                         @else
                             <option value="">Semua SM &amp; PIC</option>

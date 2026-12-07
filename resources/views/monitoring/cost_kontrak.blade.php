@@ -490,7 +490,7 @@
                         <input type="text" name="search" class="form-control form-control-sm" placeholder="Cari Project ID / Nama Proyek / Klien..." value="{{ $filters['search'] ?? '' }}">
                     </div>
 
-                    @if(!auth()->user()->hasRole('osm_service_manager'))
+                    @if(!auth()->user()->limitedToSupervisedProjects())
                         <div class="col-md-2 col-sm-6">
                             <select name="service_manager" class="form-select form-select-sm">
                                 <option value="">-- Semua SM --</option>

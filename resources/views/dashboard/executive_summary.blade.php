@@ -441,7 +441,7 @@
         </div>
         <div style="display: flex; align-items: center; gap: 12px;">
             <form method="GET" action="{{ route('sm.executive-summary') }}" style="display: flex; align-items: center; gap: 8px;">
-                @if(isset($availableSMs) && $availableSMs->count() > 0 && !auth()->user()->hasRole('osm_service_manager'))
+                @if(isset($availableSMs) && $availableSMs->count() > 0 && !auth()->user()->limitedToSupervisedProjects())
                 <label style="font-weight: 700; font-size: 11px; color: #64748B;">Pilih SM:</label>
                 <select name="service_manager" onchange="this.form.submit()" style="padding: 6px 12px; border-radius: 8px; border: 1px solid #CBD5E1; font-size: 12px; font-weight: 600; background: #fff; cursor: pointer; color: #0F172A;">
                     <option value="">-- Seluruh Service Manager (Konsolidasi) --</option>

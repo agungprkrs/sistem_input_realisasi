@@ -58,11 +58,11 @@ C. QUALITY CONTROL INSPECTOR (Role: osm_qc)
 
 D. OSM SERVICE MANAGER (Role: osm_service_manager)
    - Hak Akses: SAMA DENGAN ROLE DMO (pendaftaran/pengelolaan proyek, realisasi,
-     impor Excel, riwayat impor, pembuatan BASTO, PO/SPK, monitoring), DITAMBAH
-     otorisasi digital persetujuan definitif (Approval) berkas BASTO (Single
-     Approval dan Batch Approval massal), persetujuan addendum, dan update
-     prognosa. Data yang tampil tetap dibatasi pada proyek yang disupervisi
-     masing-masing SM.
+     impor Excel, riwayat impor, PO/SPK, monitoring) KECUALI membuat/mengajukan
+     BASTO, DITAMBAH otorisasi digital persetujuan definitif (Approval) berkas
+     BASTO (Single Approval dan Batch Approval massal), persetujuan addendum, dan
+     update prognosa. SM dapat melihat SEMUA proyek; antrean BASTO tetap hanya
+     yang ditujukan kepada SM bersangkutan.
    - Akun SM Gilang Kukuh : gilang@pgncom.co.id
    - Akun SM Jihad        : jihad@pgncom.co.id
    - Akun SM Jody         : jody@pgncom.co.id

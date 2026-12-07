@@ -53,7 +53,7 @@ class RealisasiController extends Controller
             'satuan_kerja', 'item_biaya', 'service_manager', 'basto_status',
         ]);
 
-        $isSM = auth()->check() && auth()->user()->hasRole('osm_service_manager');
+        $isSM = auth()->check() && auth()->user()->limitedToSupervisedProjects();
         $smNames = [];
         $smProjects = null;
         if ($isSM) {
@@ -1152,7 +1152,7 @@ class RealisasiController extends Controller
             $tahunList = collect(['2026']);
         }
 
-        $isSMUser = auth()->check() && auth()->user()->hasRole('osm_service_manager');
+        $isSMUser = auth()->check() && auth()->user()->limitedToSupervisedProjects();
 
         // === KONTRAK QUERY ===
         $kontrakQuery = \App\Models\Kontrak::query();
@@ -1425,7 +1425,7 @@ class RealisasiController extends Controller
 
         // === METRIK OPERASIONAL DMO (DMO COMMAND CENTER) ===
         $dmoBase = \App\Models\Basto::query();
-        if (auth()->check() && auth()->user()->hasRole(['dmo', 'osm_service_manager'])) {
+        if (auth()->check() && auth()->user()->hasRole('dmo')) {
             $dmoBase->where('dmo_user_id', auth()->id());
         }
         $dmoRevisionCount  = (clone $dmoBase)->where('qc_status', 'revision_needed')->count();
@@ -1641,7 +1641,7 @@ class RealisasiController extends Controller
      */
     public function executiveSummary(Request $request)
     {
-        $isSMUser = auth()->check() && auth()->user()->hasRole('osm_service_manager');
+        $isSMUser = auth()->check() && auth()->user()->limitedToSupervisedProjects();
         $isAdmin  = auth()->check() && auth()->user()->hasRole('admin');
 
         $smName = $request->input('service_manager');

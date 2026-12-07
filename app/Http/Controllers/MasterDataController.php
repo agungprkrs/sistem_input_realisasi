@@ -29,7 +29,7 @@ class MasterDataController extends Controller
         $search = $request->input('search');
 
         $user = auth()->user();
-        $isSM = $user && $user->hasRole('osm_service_manager') && !$user->hasRole('admin') && !$user->hasRole('osm_qc');
+        $isSM = $user && $user->limitedToSupervisedProjects();
 
         // Master Proyek & Pagu Kontrak
         $projectQuery = Kontrak::query();

@@ -41,6 +41,15 @@ class RoleMiddleware
             return $next($request);
         }
 
+        // Pengecualian: "!nama_role" menolak role tersebut walau mewarisi akses,
+        // mis. role:dmo,osm_qc,!osm_service_manager
+        $denied = array_map(fn ($r) => substr($r, 1), array_filter($roles, fn ($r) => str_starts_with($r, '!')));
+        $roles  = array_values(array_filter($roles, fn ($r) => !str_starts_with($r, '!')));
+
+        if (in_array($user->role, $denied, true)) {
+            abort(403, 'Anda tidak memiliki hak akses (Unauthorized).');
+        }
+
         if (!$user->hasAccess($roles)) {
             abort(403, 'Anda tidak memiliki hak akses (Unauthorized).');
         }
