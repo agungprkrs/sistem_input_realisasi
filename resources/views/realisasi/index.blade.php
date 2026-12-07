@@ -251,12 +251,12 @@
             </button>
         @endif
 
-        @if(auth()->user()->hasRole(['dmo', 'admin']))
+        @if(auth()->user()->hasAccess('dmo'))
             <a href="{{ route('realisasi.create') }}" class="btn btn-primary btn-sm fw-semibold shadow-xs" style="border-radius:7px;">
                 <i class="bi bi-plus-lg me-1"></i>Tambah Data
             </a>
         @endif
-        @if(auth()->user()->hasRole(['dmo', 'admin']))
+        @if(auth()->user()->hasAccess('dmo'))
             <a href="{{ route('realisasi.import.form') }}" class="btn btn-sm fw-semibold shadow-xs" style="border-radius:7px; background:#F0FDF4; color:#15803D; border:1px solid #BBF7D0;">
                 <i class="bi bi-upload me-1"></i>Import Excel
             </a>
@@ -549,7 +549,7 @@
                                             title="Lihat Ringkasan Detail">
                                         <i class="bi bi-eye"></i> Detail
                                     </button>
-                                    @if(auth()->user()->hasRole(['dmo', 'admin']))
+                                    @if(auth()->user()->hasAccess('dmo'))
                                     <a href="{{ route('realisasi.create', ['project_id' => $pRow->project_id]) }}" 
                                        class="btn btn-outline-primary px-2.5 py-1" title="Input Realisasi Baru untuk Proyek Ini">
                                         <i class="bi bi-plus-lg"></i>
@@ -576,7 +576,7 @@
                             @endif
                         </div>
                         <div class="d-flex align-items-center gap-2">
-                            @if(auth()->user()->hasRole(['dmo', 'admin']))
+                            @if(auth()->user()->hasAccess('dmo'))
                                 <a href="{{ route('realisasi.create', ['project_id' => $pRow->project_id]) }}" 
                                    class="btn btn-xs btn-primary py-1 px-2.5 rounded-pill fw-semibold shadow-xs" style="font-size:0.75rem;">
                                     <i class="bi bi-plus-circle me-1"></i>Input Realisasi Proyek Ini
@@ -766,7 +766,7 @@
                                                     <a href="{{ route('realisasi.show', $t->id) }}" class="action-btn action-btn-view" title="Detail">
                                                         <i class="bi bi-eye-fill"></i>
                                                     </a>
-                                                    @if(auth()->user()->hasRole(['dmo', 'admin']))
+                                                    @if(auth()->user()->hasAccess('dmo'))
                                                         <a href="{{ route('realisasi.edit', $t->id) }}" class="action-btn action-btn-edit" title="Edit">
                                                             <i class="bi bi-pencil-fill"></i>
                                                         </a>
@@ -795,7 +795,7 @@
                         @else
                             <div class="p-3 text-center text-muted small">
                                 Belum ada transaksi realisasi yang dicatat untuk proyek ini.
-                                @if(auth()->user()->hasRole(['dmo', 'admin']))
+                                @if(auth()->user()->hasAccess('dmo'))
                                     <div class="mt-2">
                                         <a href="{{ route('realisasi.create', ['project_id' => $pRow->project_id]) }}" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
                                             <i class="bi bi-plus-circle me-1"></i>Input Transaksi Realisasi Baru
@@ -988,7 +988,7 @@
                                     <span class="badge bg-success-subtle text-success border border-success-subtle px-1.5 py-0.5 rounded-pill" style="font-size:0.6rem;" title="Dokumen BASTO fisik telah terbit untuk proyek ini">
                                         <i class="bi bi-patch-check-fill me-0.5"></i> BASTO
                                     </span>
-                                @elseif(auth()->user()->hasRole(['dmo', 'osm_qc']))
+                                @elseif(auth()->user()->hasAccess(['dmo', 'osm_qc']))
                                     <a href="{{ route('basto.create', ['project_id' => $r->project_id]) }}" class="badge bg-warning-subtle text-warning border border-warning-subtle px-1.5 py-0.5 rounded-pill text-decoration-none" style="font-size:0.6rem;" title="Belum ada berkas BASTO. Klik untuk buat BASTO!">
                                         <i class="bi bi-plus-circle me-0.5"></i> + BASTO
                                     </a>
@@ -1086,7 +1086,7 @@
                                 <a href="{{ route('realisasi.show', $r->id) }}" class="action-btn action-btn-view" title="Detail">
                                     <i class="bi bi-eye-fill"></i>
                                 </a>
-                                @if(auth()->user()->hasRole(['dmo', 'admin']))
+                                @if(auth()->user()->hasAccess('dmo'))
                                     <a href="{{ route('realisasi.edit', $r->id) }}" class="action-btn action-btn-edit" title="Edit">
                                         <i class="bi bi-pencil-fill"></i>
                                     </a>
@@ -1116,7 +1116,7 @@
                                     <i class="bi bi-arrow-counterclockwise me-1"></i>Reset Semua Filter
                                 </a>
                             @else
-                                @if(auth()->user()->hasRole(['dmo', 'admin']))
+                                @if(auth()->user()->hasAccess('dmo'))
                                     <a href="{{ route('realisasi.create') }}" class="btn btn-primary btn-sm px-3 rounded-pill fw-semibold">
                                         <i class="bi bi-plus-lg me-1"></i>Tambah Transaksi Pertama
                                     </a>

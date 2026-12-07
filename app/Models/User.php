@@ -52,7 +52,21 @@ class User extends Authenticatable
     ];
 
     /**
-     * Cek apakah user memiliki role tertentu.
+     * Role yang mewarisi hak akses role lain.
+     *
+     * osm_service_manager memiliki seluruh hak akses DMO, ditambah hak akses
+     * khususnya sendiri (persetujuan BASTO, prognosa, addendum).
+     */
+    public const ROLE_INHERITS = [
+        'osm_service_manager' => ['dmo'],
+    ];
+
+    /**
+     * Cek apakah user memiliki role tertentu (pencocokan PERSIS).
+     *
+     * Dipakai untuk pembatasan data (mis. SM hanya melihat proyek binaannya)
+     * dan percabangan tampilan. Untuk pengecekan HAK AKSES fitur/halaman,
+     * gunakan hasAccess().
      */
     public function hasRole(string|array $roles): bool
     {
@@ -60,6 +74,24 @@ class User extends Authenticatable
             return in_array($this->role, $roles);
         }
         return $this->role === $roles;
+    }
+
+    /**
+     * Cek apakah user berhak mengakses fitur yang diperuntukkan bagi role tertentu.
+     *
+     * - admin       : akses penuh ke semua fitur.
+     * - SM          : lolos untuk fitur 'osm_service_manager' dan seluruh fitur 'dmo'.
+     * - role lainnya: hanya fitur untuk role-nya sendiri.
+     */
+    public function hasAccess(string|array $roles): bool
+    {
+        if ($this->role === 'admin') {
+            return true;
+        }
+
+        $effectiveRoles = array_merge([$this->role], self::ROLE_INHERITS[$this->role] ?? []);
+
+        return count(array_intersect($effectiveRoles, (array) $roles)) > 0;
     }
 
     /**

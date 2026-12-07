@@ -97,7 +97,7 @@ Route::middleware(['auth'])->group(function () {
             Route::delete('/master-data/clients/{id}', [MasterDataController::class, 'deleteClient'])->name('admin.master-data.clients.delete');
             Route::post('/master-data/signers', [MasterDataController::class, 'updateSigners'])->name('admin.master-data.signers.update');
 
-            // Master Proyek & Pagu Kontrak — DIKUNCI KHUSUS ROLE DMO (Admin tidak input proyek)
+            // Master Proyek & Pagu Kontrak — role DMO (Admin akses penuh, Service Manager mewarisi akses DMO)
             Route::post('/master-data/projects', [MasterDataController::class, 'storeProject'])->name('admin.master-data.projects.store')->middleware('role:dmo');
             Route::put('/master-data/projects/{id}', [MasterDataController::class, 'updateProject'])->name('admin.master-data.projects.update')->middleware('role:dmo');
             Route::delete('/master-data/projects/{id}', [MasterDataController::class, 'deleteProject'])->name('admin.master-data.projects.delete')->middleware('role:dmo');

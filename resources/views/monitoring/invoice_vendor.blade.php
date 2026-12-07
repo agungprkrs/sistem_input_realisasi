@@ -449,7 +449,7 @@
                 <button type="button" onclick="cetakLaporanInvoiceVendor()" class="btn btn-sm btn-outline-secondary fw-semibold shadow-xs">
                     <i class="bi bi-printer me-1"></i> Cetak Laporan Formal
                 </button>
-                @if(auth()->user()->hasRole('procurement'))
+                @if(auth()->user()->hasAccess('procurement'))
                     <a href="{{ route('procurement.orders') }}" class="btn btn-sm btn-outline-primary fw-semibold shadow-xs">
                         <i class="bi bi-bag-plus me-1"></i> Kelola PO Pengadaan
                     </a>
@@ -722,7 +722,7 @@
                                 @endif
                             </td>
                             <td class="text-center">
-                                @if(auth()->user()->hasRole('admin') || auth()->user()->hasRole('dmo') || auth()->user()->hasRole('procurement'))
+                                @if(auth()->user()->hasAccess(['dmo', 'procurement']))
                                     <div class="dropdown d-inline-block">
                                         <button class="btn btn-sm btn-outline-primary dropdown-toggle py-0.5 px-2 rounded-2 fw-semibold" style="font-size: 0.75rem;" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                                             Ubah

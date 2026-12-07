@@ -33,12 +33,15 @@ class RoleMiddleware
                 ->withErrors(['email' => 'Akun Anda dinonaktifkan. Silakan hubungi Administrator.']);
         }
 
-        // 3. Cek Role
+        // 3. Cek Hak Akses
+        //    - admin lolos di semua route (akses penuh).
+        //    - osm_service_manager lolos di route 'dmo' (mewarisi akses DMO).
+        //    Lihat User::hasAccess() dan User::ROLE_INHERITS.
         if (empty($roles)) {
             return $next($request);
         }
 
-        if (!$user->hasRole($roles)) {
+        if (!$user->hasAccess($roles)) {
             abort(403, 'Anda tidak memiliki hak akses (Unauthorized).');
         }
 

@@ -35,9 +35,10 @@ PENTING: Seluruh akun di bawah ini memiliki Password Default yang sama:
 >>> PASSWORD SEMUA AKUN: password
 
 A. ADMINISTRATOR SISTEM (Role: admin)
-   - Hak Akses: Manajemen akun pengguna, aktivasi/deaktivasi user, penguncian
-     periode akuntansi (Period Lock), sesi penyamaran akun (Impersonate),
-     dan audit log operasional.
+   - Hak Akses: AKSES PENUH ke seluruh fitur sistem (semua menu dan semua
+     aksi milik role DMO, Service Manager, QC, Procurement), termasuk manajemen
+     akun pengguna, aktivasi/deaktivasi user, penguncian periode akuntansi
+     (Period Lock), sesi penyamaran akun (Impersonate), dan audit log operasional.
    - Akun Utama  : admin@pgncom.co.id
    - Akun Staf   : masyita.mustikas@pgncom.co.id
    - Akun Staf   : mekar.fauzia@pgncom.co.id
@@ -56,9 +57,12 @@ C. QUALITY CONTROL INSPECTOR (Role: osm_qc)
    - Akun Kedua  : qc2@pgncom.co.id
 
 D. OSM SERVICE MANAGER (Role: osm_service_manager)
-   - Hak Akses: Otorisasi digital persetujuan definitif (Approval) berkas BASTO
-     (mendukung Single Approval dan Batch Approval massal), pemantauan serapan
-     anggaran khusus untuk proyek-proyek yang disupervisi oleh masing-masing SM.
+   - Hak Akses: SAMA DENGAN ROLE DMO (pendaftaran/pengelolaan proyek, realisasi,
+     impor Excel, riwayat impor, pembuatan BASTO, PO/SPK, monitoring), DITAMBAH
+     otorisasi digital persetujuan definitif (Approval) berkas BASTO (Single
+     Approval dan Batch Approval massal), persetujuan addendum, dan update
+     prognosa. Data yang tampil tetap dibatasi pada proyek yang disupervisi
+     masing-masing SM.
    - Akun SM Gilang Kukuh : gilang@pgncom.co.id
    - Akun SM Jihad        : jihad@pgncom.co.id
    - Akun SM Jody         : jody@pgncom.co.id

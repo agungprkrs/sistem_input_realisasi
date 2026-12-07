@@ -89,7 +89,7 @@
 <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
     <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center py-3 px-4">
         <span class="fw-bold text-dark"><i class="bi bi-clipboard-check me-2 text-primary"></i>Daftar Work Order</span>
-        @if(auth()->user()->hasRole(['dmo','admin']))
+        @if(auth()->user()->hasAccess('dmo'))
         <a href="{{ route('work-order.create') }}" class="btn btn-primary btn-sm fw-bold rounded-3 px-3">
             <i class="bi bi-plus-lg me-1"></i> Buat WO
         </a>
@@ -160,7 +160,7 @@
                     <td class="text-center pe-4">
                         <div class="d-flex gap-1 justify-content-center">
                             <a href="{{ route('work-order.show', $wo->id) }}" class="btn btn-sm btn-outline-primary rounded-3 px-2" title="Detail"><i class="bi bi-eye"></i></a>
-                            @if(auth()->user()->hasRole(['dmo','admin']))
+                            @if(auth()->user()->hasAccess('dmo'))
                             <a href="{{ route('work-order.edit', $wo->id) }}" class="btn btn-sm btn-outline-warning rounded-3 px-2" title="Edit"><i class="bi bi-pencil"></i></a>
                             <form action="{{ route('work-order.destroy', $wo->id) }}" method="POST" class="d-inline">
                                 @csrf @method('DELETE')
@@ -175,7 +175,7 @@
                     <td colspan="8" class="text-center py-5 text-muted">
                         <i class="bi bi-clipboard-x fs-2 d-block mb-2"></i>
                         Belum ada Work Order.
-                        @if(auth()->user()->hasRole(['dmo','admin']))
+                        @if(auth()->user()->hasAccess('dmo'))
                             <a href="{{ route('work-order.create') }}" class="d-block mt-2 text-decoration-none">Buat Work Order pertama →</a>
                         @endif
                     </td>

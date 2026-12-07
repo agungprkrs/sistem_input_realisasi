@@ -1425,7 +1425,7 @@ class RealisasiController extends Controller
 
         // === METRIK OPERASIONAL DMO (DMO COMMAND CENTER) ===
         $dmoBase = \App\Models\Basto::query();
-        if (auth()->check() && auth()->user()->hasRole('dmo')) {
+        if (auth()->check() && auth()->user()->hasRole(['dmo', 'osm_service_manager'])) {
             $dmoBase->where('dmo_user_id', auth()->id());
         }
         $dmoRevisionCount  = (clone $dmoBase)->where('qc_status', 'revision_needed')->count();

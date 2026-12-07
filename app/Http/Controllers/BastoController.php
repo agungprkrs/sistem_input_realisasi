@@ -18,7 +18,7 @@ class BastoController extends Controller
 
     public function __construct()
     {
-        // DMO & QC berwenang membuat & mengajukan BASTO. Administrator dibatasi HANYA untuk monitoring.
+        // DMO, Service Manager (mewarisi akses DMO) & QC membuat & mengajukan BASTO. Admin memiliki akses penuh.
         $this->middleware('role:dmo,osm_qc')->only(['create', 'store', 'submitForReview', 'reuploadRevision', 'batchSubmit']);
         $this->middleware('role:dmo,osm_qc,admin')->only(['edit', 'update', 'destroy']);
         $this->middleware('role:osm_service_manager,admin')->only(['approve', 'reject']);
@@ -35,8 +35,12 @@ class BastoController extends Controller
         $query = Basto::with(['dmo', 'sm', 'qcUser'])->filter($filters);
 
         // Service Manager hanya melihat BASTO yang ditujukan padanya
+        // atau yang ia buat sendiri (SM mewarisi akses DMO untuk membuat BASTO)
         if (auth()->user()->hasRole('osm_service_manager')) {
-            $query->where('sm_user_id', auth()->id());
+            $query->where(function ($q) {
+                $q->where('sm_user_id', auth()->id())
+                  ->orWhere('dmo_user_id', auth()->id());
+            });
         }
 
         // Tab Filter untuk DMO, SM & QC
@@ -99,9 +103,9 @@ class BastoController extends Controller
             'all'              => (clone $smBase)->count(),
         ];
 
-        // Scoped counts for DMO tabs
+        // Scoped counts for DMO tabs (SM mewarisi akses DMO, hanya melihat miliknya)
         $dmoBase = Basto::query();
-        if (auth()->user()->hasRole('dmo')) {
+        if (auth()->user()->hasRole(['dmo', 'osm_service_manager'])) {
             $dmoBase->where('dmo_user_id', auth()->id());
         }
 
@@ -137,8 +141,8 @@ class BastoController extends Controller
     // =========================================================================
     public function create()
     {
-        if (!auth()->user()->hasRole(['dmo', 'osm_qc'])) {
-            abort(403, 'Akses Dibatasi: Pembuatan dokumen BASTO hanya dapat dilakukan oleh DMO dan QC. Administrator hanya memiliki hak akses monitoring.');
+        if (!auth()->user()->hasAccess(['dmo', 'osm_qc'])) {
+            abort(403, 'Akses Dibatasi: Pembuatan dokumen BASTO hanya dapat dilakukan oleh DMO, Service Manager, QC, dan Administrator.');
         }
 
         $kontrakList = Kontrak::orderBy('project_name')->get([
@@ -189,8 +193,8 @@ class BastoController extends Controller
     // =========================================================================
     public function store(Request $request)
     {
-        if (!auth()->user()->hasRole(['dmo', 'osm_qc'])) {
-            abort(403, 'Akses Dibatasi: Pembuatan dokumen BASTO hanya dapat dilakukan oleh DMO dan QC. Administrator hanya memiliki hak akses monitoring.');
+        if (!auth()->user()->hasAccess(['dmo', 'osm_qc'])) {
+            abort(403, 'Akses Dibatasi: Pembuatan dokumen BASTO hanya dapat dilakukan oleh DMO, Service Manager, QC, dan Administrator.');
         }
 
         $validated = $request->validate([

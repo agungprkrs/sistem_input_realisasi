@@ -93,7 +93,7 @@
 
                 <div class="d-flex gap-2 flex-wrap border-top pt-4">
                     <a href="{{ route('work-order.index') }}" class="btn btn-outline-secondary rounded-3"><i class="bi bi-arrow-left me-1"></i>Kembali</a>
-                    @if(auth()->user()->hasRole(['dmo','admin']))
+                    @if(auth()->user()->hasAccess('dmo'))
                     <a href="{{ route('work-order.edit', $workOrder->id) }}" class="btn btn-warning rounded-3 fw-bold text-dark">
                         <i class="bi bi-pencil me-1"></i>Edit
                     </a>
