@@ -205,6 +205,7 @@
                             <th>PIC / SM</th>
                             <th>Client</th>
                             <th class="text-end">Pagu Kontrak</th>
+                            <th class="text-end">Cost Based</th>
                             <th class="text-end">Realisasi</th>
                             <th class="text-end">Sisa Pagu</th>
                             <th class="text-center" style="width: 110px;">Serapan</th>
@@ -273,6 +274,11 @@
                                             <i class="bi bi-info-circle me-1"></i>Catatan Amandemen
                                         </button>
                                     @endif
+                                </td>
+                                <td class="text-end">
+                                    <div class="fw-semibold text-secondary font-monospace" style="font-size: 0.84rem;">
+                                        {{ $p->costbased !== null ? 'Rp ' . number_format((float) $p->costbased, 0, ',', '.') : '—' }}
+                                    </div>
                                 </td>
                                 <td class="text-end">
                                     <div class="fw-bold text-primary font-monospace" style="font-size: 0.84rem;">
@@ -355,7 +361,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="10" class="text-center py-4 text-muted">
+                                <td colspan="11" class="text-center py-4 text-muted">
                                     <i class="bi bi-folder-x fs-3 d-block mb-1 text-secondary"></i>
                                     Tidak ada data proyek yang sesuai kriteria pencarian.
                                 </td>
