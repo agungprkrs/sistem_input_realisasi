@@ -18,10 +18,6 @@ class AdminController extends Controller
 
     public function dashboard()
     {
-        if (auth()->check() && auth()->user()->hasRole('admin')) {
-            return redirect()->route('dashboard');
-        }
-
         $totalUser = User::count();
 
         // Roles count

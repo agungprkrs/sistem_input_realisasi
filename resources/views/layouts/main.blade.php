@@ -1780,6 +1780,18 @@
                                     <i class="bi bi-speedometer2 text-primary"></i> Dashboard Realisasi
                                 </a>
                             </li>
+                            @if($user->hasRole('admin'))
+                                <li>
+                                    <a class="dropdown-item py-2 px-3 d-flex align-items-center gap-2 fs-8" href="{{ route('admin.dashboard') }}">
+                                        <i class="bi bi-shield-lock text-primary"></i> Dashboard Admin
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item py-2 px-3 d-flex align-items-center gap-2 fs-8" href="{{ route('admin.users.index') }}">
+                                        <i class="bi bi-people text-secondary"></i> Kelola Akun
+                                    </a>
+                                </li>
+                            @endif
                         @endif
                         <li><hr class="dropdown-divider my-1"></li>
                         <li>
