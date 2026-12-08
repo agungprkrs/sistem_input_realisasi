@@ -814,6 +814,7 @@
                             <th class="ps-4 py-3">Project ID &amp; Nama</th>
                             <th>Service Manager</th>
                             <th class="text-end">Pagu Kontrak</th>
+                            <th class="text-end">Cost Based</th>
                             <th class="text-end">Realisasi Biaya</th>
                             <th class="text-end">Sisa Saldo</th>
                             <th style="width: 180px;">Rasio Penyerapan</th>
@@ -829,6 +830,7 @@
                             </td>
                             <td>{{ $ph['service_manager'] ?? '—' }}</td>
                             <td class="text-end font-monospace fw-semibold">Rp {{ number_format($ph['pagu'], 0, ',', '.') }}</td>
+                            <td class="text-end font-monospace fw-semibold text-secondary">{{ $ph['costbased'] !== null ? 'Rp ' . number_format($ph['costbased'], 0, ',', '.') : '—' }}</td>
                             <td class="text-end font-monospace fw-bold text-primary">Rp {{ number_format($ph['realisasi'], 0, ',', '.') }}</td>
                             <td class="text-end font-monospace fw-semibold {{ $ph['sisa'] < 0 ? 'text-danger' : 'text-success' }}">
                                 Rp {{ number_format($ph['sisa'], 0, ',', '.') }}
@@ -913,6 +915,7 @@
                         <tr>
                             <th class="ps-4 py-3" style="min-width: 220px;">Project ID &amp; Nama</th>
                             <th style="min-width: 140px;">Pagu Riil (Rp)</th>
+                            <th style="min-width: 140px;">Cost Based (Rp)</th>
                             <th class="text-center" style="min-width: 170px;">
                                 Termin 1 (DP 20%)
                                 <div class="fw-normal text-muted" style="font-size:0.65rem; text-transform:none;">Uang Muka / Kick-off</div>
@@ -948,6 +951,11 @@
                                 </div>
                                 <div class="text-muted small" style="font-size: 0.68rem;">
                                     {{ $tm['po_count'] }} PO Rekanan
+                                </div>
+                            </td>
+                            <td>
+                                <div class="font-monospace fw-bold text-secondary">
+                                    {{ $tm['costbased'] !== null ? 'Rp ' . number_format($tm['costbased'], 0, ',', '.') : '—' }}
                                 </div>
                             </td>
                             @foreach([1, 2, 3, 4] as $tKe)
@@ -1253,10 +1261,11 @@
                                                     <table class="table table-sm mb-0">
                                                         <thead>
                                                             <tr>
-                                                                <th style="width: 14%;">Kode Proyek</th>
-                                                                <th style="width: 36%;">Nama Proyek</th>
-                                                                <th style="width: 16%;" class="text-end">Nilai Kontrak</th>
-                                                                <th style="width: 16%;" class="text-end">Realisasi</th>
+                                                                <th style="width: 12%;">Kode Proyek</th>
+                                                                <th style="width: 26%;">Nama Proyek</th>
+                                                                <th style="width: 15%;" class="text-end">Nilai Kontrak</th>
+                                                                <th style="width: 15%;" class="text-end">Cost Based</th>
+                                                                <th style="width: 14%;" class="text-end">Realisasi</th>
                                                                 <th style="width: 10%;" class="text-end">Sisa Pagu</th>
                                                                 <th style="width: 8%;" class="text-center">Serapan</th>
                                                             </tr>
@@ -1268,6 +1277,7 @@
                                                                     $rP = $rProjects->get($pid);
                                                                     $pName = $cP->project_name ?? ($rP->project_name ?? 'Proyek Tanpa Nama');
                                                                     $pValue = $cP->project_value ?? 0;
+                                                                    $pCost  = $cP->costbased ?? null;
                                                                     $rValue = $rP->total ?? 0;
                                                                     $pSisa  = $pValue - $rValue;
                                                                     $pPct   = $pValue > 0 ? min(100, round(($rValue / $pValue) * 100, 1)) : ($rValue > 0 ? 100 : 0);
@@ -1276,6 +1286,7 @@
                                                                     <td><span class="badge" style="background:#E0F2FE; color:#0284C7; font-size:0.7rem; font-weight:700;">{{ $pid }}</span></td>
                                                                     <td><div class="text-dark fw-semibold text-truncate" style="max-width: 360px;" title="{{ $pName }}">{{ $pName }}</div></td>
                                                                     <td class="text-end matrix-num text-muted" style="font-size: 0.76rem;">Rp {{ number_format($pValue, 0, ',', '.') }}</td>
+                                                                    <td class="text-end matrix-num text-muted" style="font-size: 0.76rem;">{{ $pCost !== null ? 'Rp ' . number_format($pCost, 0, ',', '.') : '—' }}</td>
                                                                     <td class="text-end matrix-num text-success" style="font-size: 0.76rem;">Rp {{ number_format($rValue, 0, ',', '.') }}</td>
                                                                     <td class="text-end matrix-num {{ $pSisa >= 0 ? 'text-dark' : 'text-danger' }}" style="font-size: 0.76rem;">Rp {{ number_format($pSisa, 0, ',', '.') }}</td>
                                                                     <td class="text-center">
@@ -1285,7 +1296,7 @@
                                                                     </td>
                                                                 </tr>
                                                             @empty
-                                                                <tr><td colspan="6" class="text-center text-muted py-3">Tidak ada rincian proyek.</td></tr>
+                                                                <tr><td colspan="7" class="text-center text-muted py-3">Tidak ada rincian proyek.</td></tr>
                                                             @endforelse
                                                         </tbody>
                                                     </table>

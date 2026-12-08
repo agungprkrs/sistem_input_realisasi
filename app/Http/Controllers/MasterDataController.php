@@ -84,11 +84,14 @@ class MasterDataController extends Controller
             $totalRealisasiPagu = (float) Realisasi::sum('realisasi_biaya_final');
         }
 
-        // Service Manager & Client lists untuk formulir modal
-        $smDropdownList = User::where('role', 'osm_service_manager')->orderBy('name')->pluck('name')->toArray();
-        $extraSMs = Kontrak::whereNotNull('service_manager')->where('service_manager', '!=', '')->distinct()->pluck('service_manager')->toArray();
-        $smList = array_values(array_unique(array_filter(array_merge($smDropdownList, $extraSMs))));
-        sort($smList);
+        // Dropdown Service Manager / PIC hanya menampilkan nama akun (bukan username).
+        $smList = User::where('role', 'osm_service_manager')
+            ->orderBy('name')
+            ->pluck('name')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
 
         $clientList = MasterClient::orderBy('nama_client')->pluck('nama_client')->toArray();
         if (empty($clientList)) {
@@ -318,6 +321,16 @@ class MasterDataController extends Controller
     // =========================================================================
 
     /**
+     * Ubah input rupiah ("800.000.000") menjadi angka. Kosong = null.
+     */
+    private function parseRupiahOrNull(?string $value): ?float
+    {
+        $digits = preg_replace('/[^\d]/', '', (string) $value);
+
+        return $digits === '' ? null : (float) $digits;
+    }
+
+    /**
      * Daftarkan Proyek Baru beserta Pagu Anggaran (Nilai Kontrak).
      */
     public function storeProject(Request $request)
@@ -326,6 +339,7 @@ class MasterDataController extends Controller
             'project_id'       => 'required|string|max:100|unique:kontrak,project_id',
             'project_name'     => 'required|string|max:1000',
             'project_value'    => 'required',
+            'costbased'        => 'nullable|string|max:30',
             'service_manager'  => 'nullable|string|max:150',
             'project_client'   => 'nullable|string|max:100',
             'tahun'            => 'nullable|integer|min:2000|max:2099',
@@ -365,6 +379,7 @@ class MasterDataController extends Controller
             'project_name'            => trim($request->project_name),
             'project_value'           => $projectValue,
             'original_project_value'  => $projectValue,
+            'costbased'               => $this->parseRupiahOrNull($request->costbased),
             'service_manager'         => $request->service_manager ? strtoupper(trim($request->service_manager)) : null,
             'project_client'          => $request->project_client ? trim($request->project_client) : 'PT PGN Tbk',
             'tahun'                   => $tahun,
@@ -400,6 +415,7 @@ class MasterDataController extends Controller
             'project_id'       => 'required|string|max:100|unique:kontrak,project_id,' . $kontrak->id,
             'project_name'     => 'required|string|max:1000',
             'project_value'    => 'required',
+            'costbased'        => 'nullable|string|max:30',
             'service_manager'  => 'nullable|string|max:150',
             'project_client'   => 'nullable|string|max:100',
             'tahun'            => 'nullable|integer|min:2000|max:2099',
@@ -439,6 +455,7 @@ class MasterDataController extends Controller
             'project_id'       => strtoupper(trim($request->project_id)),
             'project_name'     => trim($request->project_name),
             'project_value'    => $projectValue,
+            'costbased'        => $this->parseRupiahOrNull($request->costbased),
             'service_manager'  => $request->service_manager ? strtoupper(trim($request->service_manager)) : null,
             'project_client'   => $request->project_client ? trim($request->project_client) : 'PT PGN Tbk',
             'tahun'            => $tahun,
