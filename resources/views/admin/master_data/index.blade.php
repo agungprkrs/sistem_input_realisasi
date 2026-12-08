@@ -317,6 +317,7 @@
                                                     data-project_id="{{ $p->project_id }}"
                                                     data-project_name="{{ $p->project_name }}"
                                                     data-project_value="{{ $p->project_value }}"
+                                                    data-costbased="{{ $p->costbased }}"
                                                     data-service_manager="{{ $p->service_manager }}"
                                                     data-project_client="{{ $p->project_client }}"
                                                     data-tahun="{{ $p->tahun }}"
@@ -868,6 +869,18 @@
 
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
+                            <label class="form-label small fw-bold">Cost Based</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light fw-bold text-secondary">Rp</span>
+                                <input type="text" name="costbased" id="addProjectCostbased" class="form-control font-monospace fw-bold text-dark"
+                                       inputmode="numeric" placeholder="Opsional, contoh: 800.000.000">
+                            </div>
+                            <div class="text-primary fw-bold mt-1" id="addProjectCostbasedPreview" style="font-size: 0.74rem;">—</div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
                             <label class="form-label small fw-bold d-flex justify-content-between">
                                 <span>Tahun Anggaran</span>
                                 <span class="text-muted fw-normal" style="font-size: 0.68rem;">Multi-Tahun (Mulai s/d Selesai)</span>
@@ -988,6 +1001,18 @@
                         <div class="col-md-6">
                             <label class="form-label small fw-bold">Nomor Kontrak / PO</label>
                             <input type="text" name="contract_number" id="editProjectContractNumber" class="form-control">
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Cost Based</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light fw-bold text-secondary">Rp</span>
+                                <input type="text" name="costbased" id="editProjectCostbased" class="form-control font-monospace fw-bold text-dark"
+                                       inputmode="numeric" placeholder="Opsional">
+                            </div>
+                            <div class="text-primary fw-bold mt-1" id="editProjectCostbasedPreview" style="font-size: 0.74rem;">—</div>
                         </div>
                     </div>
 
@@ -1392,6 +1417,18 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    // Live preview Cost Based (form tambah & edit)
+    function bindCostbasedPreview(inputId, previewId) {
+        const input = document.getElementById(inputId);
+        const preview = document.getElementById(previewId);
+        if (!input || !preview) return;
+        input.addEventListener('input', function () {
+            preview.textContent = this.value.trim() === '' ? '—' : formatRupiah(cleanNumber(this.value));
+        });
+    }
+    bindCostbasedPreview('addProjectCostbased', 'addProjectCostbasedPreview');
+    bindCostbasedPreview('editProjectCostbased', 'editProjectCostbasedPreview');
+
     // Live preview & Remaining calculation on Edit Project Value
     const editValInput = document.getElementById('editProjectValue');
     const editValPreview = document.getElementById('editProjectValuePreview');
@@ -1443,6 +1480,10 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('editProjectId').value = projectId;
             document.getElementById('editProjectName').value = projectName;
             document.getElementById('editProjectValue').value = projectValue > 0 ? projectValue : '';
+
+            const costbased = Math.round(parseFloat(this.dataset.costbased || 0));
+            document.getElementById('editProjectCostbased').value = costbased > 0 ? costbased : '';
+            document.getElementById('editProjectCostbasedPreview').textContent = costbased > 0 ? formatRupiah(costbased) : '—';
             if (editValPreview) editValPreview.textContent = formatRupiah(projectValue);
             const editSmEl = document.getElementById('editProjectSM');
             if (editSmEl) {

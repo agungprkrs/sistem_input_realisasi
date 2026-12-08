@@ -1279,7 +1279,7 @@ class RealisasiController extends Controller
 
         // Masing-masing kontrak per client
         $vendorContractsBreakdown = (clone $kontrakQuery)
-            ->select('project_client', 'project_id', 'project_name', 'project_value')
+            ->select('project_client', 'project_id', 'project_name', 'project_value', 'costbased')
             ->whereNotNull('project_client')
             ->orderBy('project_client')
             ->orderByDesc('project_value')
@@ -1354,7 +1354,7 @@ class RealisasiController extends Controller
         ];
 
         // Ambil daftar project relevan untuk dihitung health status-nya
-        $supervisedProjects = (clone $kontrakQuery)->get(['project_id', 'project_name', 'project_value', 'service_manager']);
+        $supervisedProjects = (clone $kontrakQuery)->get(['project_id', 'project_name', 'project_value', 'costbased', 'service_manager']);
         
         foreach ($supervisedProjects as $kp) {
             $pId = $kp->project_id;
@@ -1393,6 +1393,7 @@ class RealisasiController extends Controller
                 'project_name'   => $kp->project_name,
                 'service_manager'=> $kp->service_manager,
                 'pagu'           => $pVal,
+                'costbased'      => $kp->costbased !== null ? (float) $kp->costbased : null,
                 'realisasi'      => $realisasiSum,
                 'prognosa'       => $prognosaSum,
                 'sisa'           => $sisaBudget,
@@ -1548,6 +1549,7 @@ class RealisasiController extends Controller
                 'project_name'     => $kp->project_name,
                 'service_manager'  => $kp->service_manager,
                 'pagu'             => (float) $kp->project_value,
+                'costbased'        => $kp->costbased !== null ? (float) $kp->costbased : null,
                 'po_count'         => $pPOs->count(),
                 'milestones'       => $milestones,
             ];
@@ -1717,6 +1719,7 @@ class RealisasiController extends Controller
                 'project_name'  => $k->project_name,
                 'client'        => $k->project_client ?? 'PT PGN Tbk',
                 'pagu'          => $pagu,
+                'costbased'     => $k->costbased !== null ? (float) $k->costbased : null,
                 'realisasi'     => $realisasi,
                 'prognosa'      => $prognosa,
                 'sisa'          => $pagu - $realisasi,

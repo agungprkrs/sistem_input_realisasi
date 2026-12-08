@@ -542,6 +542,7 @@
                     <th>Project ID & Nama Proyek</th>
                     <th>Client / Entitas</th>
                     <th class="text-end">Nilai Pagu (Rp)</th>
+                    <th class="text-end">Cost Based (Rp)</th>
                     <th class="text-end">Realisasi (Rp)</th>
                     <th class="text-end">Sisa Saldo (Rp)</th>
                     <th class="text-center">Serapan</th>
@@ -559,6 +560,7 @@
                     </td>
                     <td>{{ $p['client'] }}</td>
                     <td class="text-end font-monospace">Rp {{ number_format($p['pagu'], 0, ',', '.') }}</td>
+                    <td class="text-end font-monospace">{{ $p['costbased'] !== null ? 'Rp ' . number_format($p['costbased'], 0, ',', '.') : '—' }}</td>
                     <td class="text-end font-monospace" style="font-weight: 700; color: #005A9C;">Rp {{ number_format($p['realisasi'], 0, ',', '.') }}</td>
                     <td class="text-end font-monospace" style="color: {{ $p['sisa'] < 0 ? '#DC2626; font-weight:700;' : '#16A34A;' }}">
                         {{ $p['sisa'] < 0 ? '-' : '' }}Rp {{ number_format(abs($p['sisa']), 0, ',', '.') }}
@@ -573,7 +575,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="9" class="text-center" style="padding: 20px; color: var(--text-muted);">
+                    <td colspan="10" class="text-center" style="padding: 20px; color: var(--text-muted);">
                         Tidak ada data proyek aktif untuk Service Manager ini.
                     </td>
                 </tr>
