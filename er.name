@@ -1,0 +1,33 @@
+[1mdiff --git a/resources/views/admin/master_data/index.blade.php b/resources/views/admin/master_data/index.blade.php[m
+[1mindex 6219728..c11d2c3 100644[m
+[1m--- a/resources/views/admin/master_data/index.blade.php[m
+[1m+++ b/resources/views/admin/master_data/index.blade.php[m
+[36m@@ -205,6 +205,7 @@[m
+                             <th>PIC / SM</th>[m
+                             <th>Client</th>[m
+                             <th class="text-end">Pagu Kontrak</th>[m
+[32m+[m[32m                            <th class="text-end">Cost Based</th>[m
+                             <th class="text-end">Realisasi</th>[m
+                             <th class="text-end">Sisa Pagu</th>[m
+                             <th class="text-center" style="width: 110px;">Serapan</th>[m
+[36m@@ -274,6 +275,11 @@[m
+                                         </button>[m
+                                     @endif[m
+                                 </td>[m
+[32m+[m[32m                                <td class="text-end">[m
+[32m+[m[32m                                    <div class="fw-semibold text-secondary font-monospace" style="font-size: 0.84rem;">[m
+[32m+[m[32m                                        {{ $p->costbased !== null ? 'Rp ' . number_format((float) $p->costbased, 0, ',', '.') : '—' }}[m
+[32m+[m[32m                                    </div>[m
+[32m+[m[32m                                </td>[m
+                                 <td class="text-end">[m
+                                     <div class="fw-bold text-primary font-monospace" style="font-size: 0.84rem;">[m
+                                         Rp {{ number_format($spent, 0, ',', '.') }}[m
+[36m@@ -355,7 +361,7 @@[m
+                             </tr>[m
+                         @empty[m
+                             <tr>[m
+[31m-                                <td colspan="10" class="text-center py-4 text-muted">[m
+[32m+[m[32m                                <td colspan="11" class="text-center py-4 text-muted">[m
+                                     <i class="bi bi-folder-x fs-3 d-block mb-1 text-secondary"></i>[m
+                                     Tidak ada data proyek yang sesuai kriteria pencarian.[m
+                                 </td>[m

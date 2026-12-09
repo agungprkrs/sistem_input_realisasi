@@ -52,6 +52,7 @@ Route::middleware(['auth'])->group(function () {
     // Main Dashboard & Calendar & Quick Search & API Period Check
     Route::get('/dashboard', [RealisasiController::class, 'dashboard'])->name('dashboard');
     Route::get('/calendar', [CalendarController::class, 'index'])->name('calendar.index');
+    Route::get('/quick-search', [RealisasiController::class, 'quickSearch'])->name('quick-search');
     Route::get('/api/period-locks/check', [PeriodLockController::class, 'check'])->name('api.period-locks.check');
     Route::get('/api/projects/{projectId}/pos', [InvoiceController::class, 'getProjectPOs'])->name('api.projects.pos');
 

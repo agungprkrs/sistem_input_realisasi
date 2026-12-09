@@ -2,14 +2,20 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Models\User;
 use App\Models\ActivityLog;
+use App\Models\Invoice;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
 class AdminController extends Controller
 {
+    private const ROLES = 'admin,osm_service_manager,osm_qc,dmo,procurement';
+
+    private const DEFAULT_PASSWORD = 'password';
+
     public function __construct()
     {
         $this->middleware(['auth', 'role:admin,osm_qc'])->except(['stopImpersonate']);
@@ -18,26 +24,22 @@ class AdminController extends Controller
 
     public function dashboard()
     {
-        $totalUser = User::count();
-
-        // Roles count
         $rolesCount = User::selectRaw('role, count(*) as count')
             ->groupBy('role')
-            ->pluck('count', 'role')
-            ->toArray();
+            ->pluck('count', 'role');
 
         $stats = [
-            'total_user' => $totalUser,
-            'admin' => $rolesCount['admin'] ?? 0,
+            'total_user'          => User::count(),
+            'admin'               => $rolesCount['admin'] ?? 0,
             'osm_service_manager' => $rolesCount['osm_service_manager'] ?? 0,
-            'osm_qc' => $rolesCount['osm_qc'] ?? 0,
-            'dmo' => $rolesCount['dmo'] ?? 0,
-            'procurement' => $rolesCount['procurement'] ?? 0,
+            'osm_qc'              => $rolesCount['osm_qc'] ?? 0,
+            'dmo'                 => $rolesCount['dmo'] ?? 0,
+            'procurement'         => $rolesCount['procurement'] ?? 0,
         ];
 
-        $overdueInvoices = \App\Models\Invoice::where('payment_status', '!=', 'paid')
+        $overdueInvoices = Invoice::where('payment_status', '!=', 'paid')
             ->where('due_date', '<', now())
-            ->orderBy('due_date', 'asc')
+            ->orderBy('due_date')
             ->take(5)
             ->get();
 
@@ -46,28 +48,25 @@ class AdminController extends Controller
 
     public function index(Request $request)
     {
-        $search = $request->input('search');
-        $roleFilter = $request->input('role');
+        $search       = $request->input('search');
+        $roleFilter   = $request->input('role');
         $statusFilter = $request->input('status');
-        $query = User::query();
 
-        if ($search) {
-            $query->where(function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('username', 'like', "%{$search}%");
-            });
-        }
+        /** @var LengthAwarePaginator $users */
+        $users = User::query()
+            ->when($search, function ($query, $search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                      ->orWhere('email', 'like', "%{$search}%")
+                      ->orWhere('username', 'like', "%{$search}%");
+                });
+            })
+            ->when($roleFilter, fn ($query, $role) => $query->where('role', $role))
+            ->when($statusFilter, fn ($query, $status) => $query->where('status', $status))
+            ->orderBy('name')
+            ->paginate(10);
 
-        if ($roleFilter) {
-            $query->where('role', $roleFilter);
-        }
-
-        if ($statusFilter) {
-            $query->where('status', $statusFilter);
-        }
-
-        $users = $query->orderBy('name')->paginate(10)->withQueryString();
+        $users->withQueryString();
 
         return view('admin.users.index', compact('users', 'search', 'roleFilter', 'statusFilter'));
     }
@@ -80,17 +79,17 @@ class AdminController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name'     => 'required|string|max:255',
             'username' => 'required|string|max:100|unique:users,username',
-            'email' => 'required|string|email|max:255|unique:users,email',
+            'email'    => 'required|string|email|max:255|unique:users,email',
             'password' => 'required|string|min:6|confirmed',
-            'role' => 'required|in:admin,osm_service_manager,osm_qc,dmo,procurement',
-            'phone' => 'nullable|string|max:30',
-            'notes' => 'nullable|string',
+            'role'     => 'required|in:' . self::ROLES,
+            'phone'    => 'nullable|string|max:30',
+            'notes'    => 'nullable|string',
         ]);
 
-        $validated['password'] = Hash::make($request->password);
-        $validated['status'] = 'active';
+        $validated['password'] = Hash::make($validated['password']);
+        $validated['status']   = 'active';
 
         $user = User::create($validated);
 
@@ -99,7 +98,7 @@ class AdminController extends Controller
             'user',
             $user->id,
             null,
-            $user->makeHidden(['password', 'remember_token'])->toArray(),
+            $this->snapshot($user),
             "Menambahkan user baru: {$user->name} ({$user->role})"
         );
 
@@ -110,6 +109,7 @@ class AdminController extends Controller
     public function edit($id)
     {
         $user = User::findOrFail($id);
+
         return view('admin.users.edit', compact('user'));
     }
 
@@ -118,39 +118,36 @@ class AdminController extends Controller
         $user = User::findOrFail($id);
 
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name'     => 'required|string|max:255',
             'username' => ['required', 'string', 'max:100', Rule::unique('users')->ignore($user->id)],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
+            'email'    => ['required', 'string', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
             'password' => 'nullable|string|min:6|confirmed',
-            'role' => 'required|in:admin,osm_service_manager,osm_qc,dmo,procurement',
-            'status' => 'nullable|in:active,inactive',
-            'phone' => 'nullable|string|max:30',
-            'notes' => 'nullable|string',
+            'role'     => 'required|in:' . self::ROLES,
+            'status'   => 'nullable|in:active,inactive',
+            'phone'    => 'nullable|string|max:30',
+            'notes'    => 'nullable|string',
         ]);
 
-        // Self-protection on status change
-        if ($user->id === auth()->id() && isset($validated['status']) && $validated['status'] === 'inactive') {
+        if ($this->isSelf($user) && ($validated['status'] ?? null) === 'inactive') {
             return back()->withErrors(['error' => 'Anda tidak bisa menonaktifkan akun Anda sendiri.']);
         }
 
-        $oldData = $user->makeHidden(['password', 'remember_token'])->toArray();
+        $oldData = $this->snapshot($user);
 
         if ($request->filled('password')) {
-            $validated['password'] = Hash::make($request->password);
+            $validated['password'] = Hash::make($validated['password']);
         } else {
             unset($validated['password']);
         }
 
         $user->update($validated);
 
-        $newData = $user->makeHidden(['password', 'remember_token'])->toArray();
-
         ActivityLog::log(
             'UPDATE',
             'user',
             $user->id,
             $oldData,
-            $newData,
+            $this->snapshot($user),
             "Memperbarui profil/status user: {$user->name}"
         );
 
@@ -162,12 +159,12 @@ class AdminController extends Controller
     {
         $user = User::findOrFail($id);
 
-        if ($user->id === auth()->id()) {
+        if ($this->isSelf($user)) {
             return back()->with('error', 'Anda tidak dapat menonaktifkan akun Anda sendiri.');
         }
 
         $oldStatus = $user->status;
-        $newStatus = ($oldStatus === 'active') ? 'inactive' : 'active';
+        $newStatus = $oldStatus === 'active' ? 'inactive' : 'active';
 
         $user->status = $newStatus;
         $user->save();
@@ -182,6 +179,7 @@ class AdminController extends Controller
         );
 
         $statusText = $newStatus === 'active' ? 'diaktifkan' : 'dinonaktifkan';
+
         return back()->with('success', "Akun {$user->name} berhasil {$statusText}.");
     }
 
@@ -189,7 +187,7 @@ class AdminController extends Controller
     {
         $user = User::findOrFail($id);
 
-        $user->password = Hash::make('password');
+        $user->password = Hash::make(self::DEFAULT_PASSWORD);
         $user->save();
 
         ActivityLog::log(
@@ -201,19 +199,22 @@ class AdminController extends Controller
             "Mereset password user: {$user->name} ke default"
         );
 
-        return back()->with('success', "Password untuk akun {$user->name} berhasil di-reset menjadi 'password'.");
+        return back()->with(
+            'success',
+            "Password untuk akun {$user->name} berhasil di-reset menjadi '" . self::DEFAULT_PASSWORD . "'."
+        );
     }
 
     public function destroy($id)
     {
         $user = User::findOrFail($id);
 
-        if ($user->id === auth()->id()) {
+        if ($this->isSelf($user)) {
             return back()->with('error', 'Anda tidak bisa menghapus akun Anda sendiri.');
         }
 
-        $oldData = $user->makeHidden(['password', 'remember_token'])->toArray();
-        $name = $user->name;
+        $oldData = $this->snapshot($user);
+        $name    = $user->name;
 
         $user->delete();
 
@@ -236,7 +237,7 @@ class AdminController extends Controller
     {
         $targetUser = User::findOrFail($id);
 
-        if ($targetUser->id === auth()->id()) {
+        if ($this->isSelf($targetUser)) {
             return back()->with('warning', 'Anda sudah berada di akun ini.');
         }
 
@@ -267,8 +268,7 @@ class AdminController extends Controller
             return redirect()->route('dashboard');
         }
 
-        $adminId = session()->pull('impersonator_id');
-        $admin = User::findOrFail($adminId);
+        $admin = User::findOrFail(session()->pull('impersonator_id'));
 
         ActivityLog::log(
             'IMPERSONATE_STOP',
@@ -283,5 +283,18 @@ class AdminController extends Controller
 
         return redirect()->route('admin.users.index')
             ->with('success', "Kembali ke akun Administrator ({$admin->name}).");
+    }
+
+    private function isSelf(User $user): bool
+    {
+        return $user->id === auth()->id();
+    }
+
+    /**
+     * Data user untuk audit log, tanpa field sensitif.
+     */
+    private function snapshot(User $user): array
+    {
+        return $user->makeHidden(['password', 'remember_token'])->toArray();
     }
 }
