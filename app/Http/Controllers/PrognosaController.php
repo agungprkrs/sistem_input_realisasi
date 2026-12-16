@@ -48,6 +48,7 @@ class PrognosaController extends Controller
         $realisasiQuery = Realisasi::select('project_id')
             ->selectRaw('MAX(project_name) as project_name')
             ->selectRaw('SUM(realisasi_biaya_final) as total_realisasi')
+            ->selectRaw("SUM(CASE WHEN status = 'PAID' THEN realisasi_biaya_final ELSE 0 END) as total_paid")
             ->selectRaw('COUNT(*) as cnt')
             ->where('tahun', $tahun)
             ->groupBy('project_id');
@@ -176,7 +177,7 @@ class PrognosaController extends Controller
             // Serapan % (vs budget)
             $serapan = $budget > 0 ? ($realisasi / $budget) * 100 : 0;
             // Sisa budget
-            $sisaBudget = $budget - $realisasi;
+            $sisaBudget = $budget - (float) ($realisasiMap->get($pid)->total_paid ?? 0);
 
             $comparisonData[] = [
                 'project_id'           => $pid,
@@ -583,7 +584,7 @@ class PrognosaController extends Controller
         // Kalkulasi Keuangan
         $budget = (float) ($kontrak->project_value ?? 0);
         $totalRealisasi = (float) $realisasi->sum('realisasi_biaya_final');
-        $sisaBudget = $budget - $totalRealisasi;
+        $sisaBudget = $budget - (float) $realisasi->filter(fn($r) => strtoupper($r->status ?? '') === 'PAID')->sum('realisasi_biaya_final');
         $serapanPct = $budget > 0 ? round(($totalRealisasi / $budget) * 100, 1) : 0;
 
         return view('prognosa.partials.quick_detail_modal', compact(

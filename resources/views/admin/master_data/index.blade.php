@@ -205,6 +205,7 @@
                             <th>PIC / SM</th>
                             <th>Client</th>
                             <th class="text-end">Pagu Kontrak</th>
+                            <th class="text-end">Cost Based</th>
                             <th class="text-end">Realisasi</th>
                             <th class="text-end">Sisa Pagu</th>
                             <th class="text-center" style="width: 110px;">Serapan</th>
@@ -216,7 +217,8 @@
                             @php
                                 $spent = (float) ($realisasiSums[$p->project_id] ?? 0);
                                 $pagu  = (float) ($p->project_value ?? 0);
-                                $sisa  = $pagu - $spent;
+                                $paid  = (float) ($paidSums[$p->project_id] ?? 0);
+                                $sisa  = $pagu - $paid;
                                 $burn  = $pagu > 0 ? round(($spent / $pagu) * 100, 1) : 0;
                                 $isOver = $pagu > 0 && $spent > $pagu;
                             @endphp
@@ -275,6 +277,11 @@
                                     @endif
                                 </td>
                                 <td class="text-end">
+                                    <div class="fw-semibold text-secondary font-monospace" style="font-size: 0.84rem;">
+                                        {{ $p->costbased !== null ? 'Rp ' . number_format((float) $p->costbased, 0, ',', '.') : '—' }}
+                                    </div>
+                                </td>
+                                <td class="text-end">
                                     <div class="fw-bold text-primary font-monospace" style="font-size: 0.84rem;">
                                         Rp {{ number_format($spent, 0, ',', '.') }}
                                     </div>
@@ -327,6 +334,7 @@
                                                     data-contract_number="{{ $p->contract_number }}"
                                                     data-amandemen="{{ $p->amandemen }}"
                                                     data-spent="{{ $spent }}"
+                                                    data-paid="{{ $paid }}"
                                                     data-action="{{ route('admin.master-data.projects.update', $p->id) }}">
                                                 <i class="bi bi-pencil"></i>
                                             </button>
@@ -355,7 +363,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="10" class="text-center py-4 text-muted">
+                                <td colspan="11" class="text-center py-4 text-muted">
                                     <i class="bi bi-folder-x fs-3 d-block mb-1 text-secondary"></i>
                                     Tidak ada data proyek yang sesuai kriteria pencarian.
                                 </td>
@@ -1434,12 +1442,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const editValPreview = document.getElementById('editProjectValuePreview');
     const editRemainingDiv = document.getElementById('editProjectRemaining');
     let currentEditSpent = 0;
+    let currentEditPaid = 0;
 
     if (editValInput && editValPreview) {
         editValInput.addEventListener('input', function() {
             const raw = cleanNumber(this.value);
             editValPreview.textContent = formatRupiah(raw);
-            const remaining = raw - currentEditSpent;
+            const remaining = raw - currentEditPaid;
             if (editRemainingDiv) {
                 editRemainingDiv.textContent = formatRupiah(remaining);
                 if (remaining < 0) {
@@ -1475,6 +1484,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const spent = parseFloat(this.dataset.spent || 0);
 
             currentEditSpent = spent;
+            currentEditPaid = parseFloat(this.dataset.paid || 0);
 
             if (formEdit) formEdit.action = action;
             document.getElementById('editProjectId').value = projectId;
@@ -1512,7 +1522,7 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('editProjectAmandemen').value = amandemen;
 
             document.getElementById('editProjectSpent').textContent = formatRupiah(spent);
-            const remaining = projectValue - spent;
+            const remaining = projectValue - currentEditPaid;
             if (editRemainingDiv) {
                 editRemainingDiv.textContent = formatRupiah(remaining);
                 editRemainingDiv.className = 'fw-bold font-monospace fs-6 mt-0.5 ' + (remaining < 0 ? 'text-danger' : 'text-success');

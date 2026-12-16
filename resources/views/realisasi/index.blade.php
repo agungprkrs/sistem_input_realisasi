@@ -217,11 +217,11 @@
     {{-- View Mode Switcher --}}
     <div class="d-flex align-items-center gap-2 flex-wrap">
         <div class="btn-group p-1 bg-light border rounded-3 shadow-xs" role="group">
-            <a href="{{ route('realisasi.index', array_merge($filters, ['view_mode' => 'project'])) }}" 
+            <a href="{{ route('realisasi.index', array_merge($filters, ['view_mode' => 'project'])) }}"
                class="btn btn-sm rounded-2 fw-bold px-3 {{ $viewMode === 'project' ? 'btn-primary shadow-xs' : 'btn-light text-secondary border-0' }}">
                 <i class="bi bi-folder2-open me-1.5"></i>Tampilan Per Proyek ({{ $projectRows->count() }} Proyek)
             </a>
-            <a href="{{ route('realisasi.index', array_merge($filters, ['view_mode' => 'flat'])) }}" 
+            <a href="{{ route('realisasi.index', array_merge($filters, ['view_mode' => 'flat'])) }}"
                class="btn btn-sm rounded-2 fw-bold px-3 {{ $viewMode === 'flat' ? 'btn-primary shadow-xs' : 'btn-light text-secondary border-0' }}">
                 <i class="bi bi-list-ul me-1.5"></i>Semua Transaksi Riil ({{ number_format($totalCount) }} Baris)
             </a>
@@ -243,9 +243,9 @@
                 <i class="bi bi-arrows-collapse me-1"></i>Tutup Semua
             </button>
         @else
-            <button type="button" class="btn btn-sm btn-light border btn-density-toggle fw-semibold shadow-xs" 
-                    style="border-radius:7px; background:#FFFFFF; color:#475569;" 
-                    onclick="toggleTableDensity('.data-table')" 
+            <button type="button" class="btn btn-sm btn-light border btn-density-toggle fw-semibold shadow-xs"
+                    style="border-radius:7px; background:#FFFFFF; color:#475569;"
+                    onclick="toggleTableDensity('.data-table')"
                     title="Beralih antara tampilan baris rapat (compact) atau luas (comfortable)">
                 <i class="bi bi-arrows-collapse me-1"></i>Tampilan Rapat
             </button>
@@ -272,23 +272,23 @@
     <span class="text-secondary small fw-bold text-uppercase me-1" style="font-size:0.68rem; letter-spacing:0.06em;">
         Pintas:
     </span>
-    <a href="{{ route('realisasi.index', ['view_mode' => $viewMode]) }}" 
+    <a href="{{ route('realisasi.index', ['view_mode' => $viewMode]) }}"
        class="filter-pill {{ empty(array_filter($filters)) ? 'active' : '' }}">
         Semua Data
     </a>
-    <a href="{{ route('realisasi.index', array_merge($filters, ['status' => 'PAID', 'view_mode' => $viewMode])) }}" 
+    <a href="{{ route('realisasi.index', array_merge($filters, ['status' => 'PAID', 'view_mode' => $viewMode])) }}"
        class="filter-pill {{ ($filters['status'] ?? '') === 'PAID' ? 'active' : '' }}">
         Lunas (PAID)
     </a>
-    <a href="{{ route('realisasi.index', array_merge($filters, ['status' => 'POPAY', 'view_mode' => $viewMode])) }}" 
+    <a href="{{ route('realisasi.index', array_merge($filters, ['status' => 'POPAY', 'view_mode' => $viewMode])) }}"
        class="filter-pill {{ ($filters['status'] ?? '') === 'POPAY' ? 'active' : '' }}">
         POPAY
     </a>
-    <a href="{{ route('realisasi.index', array_merge($filters, ['basto_status' => 'no_basto', 'view_mode' => $viewMode])) }}" 
+    <a href="{{ route('realisasi.index', array_merge($filters, ['basto_status' => 'no_basto', 'view_mode' => $viewMode])) }}"
        class="filter-pill {{ ($filters['basto_status'] ?? '') === 'no_basto' ? 'active' : '' }}">
         Belum Ada BASTO
     </a>
-    <a href="{{ route('realisasi.index', array_merge($filters, ['basto_status' => 'has_basto', 'view_mode' => $viewMode])) }}" 
+    <a href="{{ route('realisasi.index', array_merge($filters, ['basto_status' => 'has_basto', 'view_mode' => $viewMode])) }}"
        class="filter-pill {{ ($filters['basto_status'] ?? '') === 'has_basto' ? 'active' : '' }}">
         Sudah Ada BASTO
     </a>
@@ -348,15 +348,15 @@
                 <button type="submit" class="btn btn-primary btn-sm fw-bold flex-fill rounded-2 d-flex align-items-center justify-content-center gap-1" style="height:34px;">
                     <i class="bi bi-funnel-fill"></i> Filter
                 </button>
-                <button type="button" class="btn btn-sm rounded-2 px-2.5 border {{ $hasAdvancedFilters ? 'btn-primary-subtle text-primary border-primary' : 'btn-light text-secondary' }}" 
-                        data-bs-toggle="collapse" data-bs-target="#advancedFilterCollapse" 
-                        aria-expanded="{{ $hasAdvancedFilters ? 'true' : 'false' }}" 
+                <button type="button" class="btn btn-sm rounded-2 px-2.5 border {{ $hasAdvancedFilters ? 'btn-primary-subtle text-primary border-primary' : 'btn-light text-secondary' }}"
+                        data-bs-toggle="collapse" data-bs-target="#advancedFilterCollapse"
+                        aria-expanded="{{ $hasAdvancedFilters ? 'true' : 'false' }}"
                         style="height:34px;"
                         title="Filter Lanjutan (Project ID, Vendor, PIC, Tahun)">
                     <i class="bi bi-sliders"></i>
                 </button>
                 @if(array_filter($filters))
-                    <a href="{{ route('realisasi.index', ['view_mode' => $viewMode]) }}" class="btn btn-light border btn-sm rounded-2 text-danger px-2.5 d-flex align-items-center justify-content-center" 
+                    <a href="{{ route('realisasi.index', ['view_mode' => $viewMode]) }}" class="btn btn-light border btn-sm rounded-2 text-danger px-2.5 d-flex align-items-center justify-content-center"
                        style="height:34px;" title="Reset Semua Filter">
                         <i class="bi bi-arrow-counterclockwise"></i>
                     </a>
@@ -446,7 +446,7 @@
                     <div class="d-flex align-items-center justify-content-between gap-3 flex-wrap flex-xl-nowrap">
                         {{-- Identitas Proyek: Chevron, No, Project ID, Status, Nama, Klien, SM, Rekanan --}}
                         <div class="d-flex align-items-start gap-2.5 flex-grow-1" style="min-width: 0;">
-                            <button type="button" class="btn btn-sm btn-light border p-0 rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 mt-0.5 btn-toggle-accordion shadow-none" 
+                            <button type="button" class="btn btn-sm btn-light border p-0 rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 mt-0.5 btn-toggle-accordion shadow-none"
                                     style="width: 28px; height: 28px;" aria-label="Buka Rincian Proyek">
                                 <i class="bi bi-chevron-right transition-chevron" style="font-size: 0.75rem;"></i>
                             </button>
@@ -525,8 +525,8 @@
                                         <span class="fw-bold {{ $pRow->serapan_pct > 100 ? 'text-danger' : 'text-dark' }}">{{ $pRow->serapan_pct }}%</span>
                                     </div>
                                     <div class="progress" style="height: 4px; background: #E2E8F0; border-radius: 4px; width: 80px;">
-                                        <div class="progress-bar {{ $pRow->serapan_pct > 100 ? 'bg-danger' : ($pRow->serapan_pct >= 90 ? 'bg-warning' : 'bg-primary') }}" 
-                                             role="progressbar" 
+                                        <div class="progress-bar {{ $pRow->serapan_pct > 100 ? 'bg-danger' : ($pRow->serapan_pct >= 90 ? 'bg-warning' : 'bg-primary') }}"
+                                             role="progressbar"
                                              style="width: {{ min($pRow->serapan_pct, 100) }}%;"></div>
                                     </div>
                                 </div>
@@ -550,7 +550,7 @@
                                         <i class="bi bi-eye"></i> Detail
                                     </button>
                                     @if(auth()->user()->hasAccess('dmo'))
-                                    <a href="{{ route('realisasi.create', ['project_id' => $pRow->project_id]) }}" 
+                                    <a href="{{ route('realisasi.create', ['project_id' => $pRow->project_id]) }}"
                                        class="btn btn-outline-primary px-2.5 py-1" title="Input Realisasi Baru untuk Proyek Ini">
                                         <i class="bi bi-plus-lg"></i>
                                     </a>
@@ -577,12 +577,12 @@
                         </div>
                         <div class="d-flex align-items-center gap-2">
                             @if(auth()->user()->hasAccess('dmo'))
-                                <a href="{{ route('realisasi.create', ['project_id' => $pRow->project_id]) }}" 
+                                <a href="{{ route('realisasi.create', ['project_id' => $pRow->project_id]) }}"
                                    class="btn btn-xs btn-primary py-1 px-2.5 rounded-pill fw-semibold shadow-xs" style="font-size:0.75rem;">
                                     <i class="bi bi-plus-circle me-1"></i>Input Realisasi Proyek Ini
                                 </a>
                             @endif
-                            <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2.5 rounded-pill fw-semibold btn-quick-detail shadow-xs" 
+                            <button type="button" class="btn btn-xs btn-outline-secondary py-1 px-2.5 rounded-pill fw-semibold btn-quick-detail shadow-xs"
                                     data-project-id="{{ $pRow->project_id }}" style="font-size:0.75rem;">
                                 <i class="bi bi-box-arrow-up-right me-1"></i>Detail Lengkap
                             </button>
@@ -702,6 +702,7 @@
                                             <th>Satuan Kerja</th>
                                             <th>PIC</th>
                                             <th class="text-center">Periode Bulan</th>
+                                            <th class="text-center">Invoice Realisasi</th>
                                             <th class="text-end">Realisasi Final (Rp)</th>
                                             <th class="text-center">Status Bayar</th>
                                             <th>No. SPK / Invoice</th>
@@ -734,6 +735,15 @@
                                                 <span class="badge bg-light text-dark border px-2 py-0.5 rounded-pill" style="font-size:0.66rem;">
                                                     {{ $t->periode }} {{ $t->tahun }}
                                                 </span>
+                                            </td>
+                                            <td class="text-center font-monospace">
+                                                @if($t->invoice_realisasi)
+                                                    <span class="badge bg-light text-dark border px-2 py-0.5 rounded-pill" style="font-size:0.66rem;">
+                                                        {{ $t->invoice_realisasi }} {{ $t->invoice_tahun }}
+                                                    </span>
+                                                @else
+                                                    <span class="text-muted">—</span>
+                                                @endif
                                             </td>
                                             <td class="text-end font-monospace fw-bold text-success">
                                                 Rp {{ number_format($t->realisasi_biaya_final, 0, ',', '.') }}
@@ -785,7 +795,7 @@
                                     </tbody>
                                     <tfoot class="bg-light fw-bold font-monospace" style="font-size: 0.76rem;">
                                         <tr>
-                                            <td colspan="6" class="ps-3 py-2 text-uppercase text-secondary">Total Realisasi Proyek:</td>
+                                            <td colspan="7" class="ps-3 py-2 text-uppercase text-secondary">Total Realisasi Proyek:</td>
                                             <td class="text-end text-success">Rp {{ number_format($pRow->total_realisasi, 0, ',', '.') }}</td>
                                             <td colspan="3"></td>
                                         </tr>
@@ -959,6 +969,7 @@
                             </span>
                         </th>
                         <th class="text-nowrap">Tahun</th>
+                        <th class="text-nowrap">Invoice Realisasi</th>
                         <th class="text-end text-nowrap">
                             <span class="th-content justify-end" data-bs-toggle="tooltip" title="Nilai pengeluaran aktual yang telah dikonversi ke Rupiah">
                                 Realisasi Final (Rp) <i class="bi bi-info-circle"></i>
@@ -1046,6 +1057,15 @@
                             </span>
                         </td>
                         <td style="font-size:0.78rem; font-weight:600;">{{ $r->tahun ?? '—' }}</td>
+                        <td>
+                            @if($r->invoice_realisasi)
+                                <span class="badge rounded-pill" style="background:#F1F5F9;color:#475569;font-size:0.68rem;font-weight:600;border:1px solid #E2E8F0;">
+                                    {{ $r->invoice_realisasi }} {{ $r->invoice_tahun }}
+                                </span>
+                            @else
+                                <span class="text-muted">—</span>
+                            @endif
+                        </td>
                         <td class="number-cell">
                             @if($r->realisasi_biaya_final)
                                 <div class="fw-bold">{{ number_format($r->realisasi_biaya_final, 0, ',', '.') }}</div>
@@ -1103,7 +1123,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="13" class="text-center py-5">
+                        <td colspan="14" class="text-center py-5">
                             <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-light border p-3 mb-3 shadow-xs" style="width:68px; height:68px;">
                                 <i class="bi bi-file-earmark-x text-secondary" style="font-size:2rem; opacity:0.6;"></i>
                             </div>

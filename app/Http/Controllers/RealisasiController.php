@@ -31,7 +31,7 @@ class RealisasiController extends Controller
 
     protected array $currencyList = ['IDR', 'USD', 'EUR', 'SGD', 'JPY'];
 
-    protected array $statusList = ['PAID', 'UNPAID', 'PENDING', 'CANCEL', 'PROSES'];
+    protected array $statusList = ['PAID', 'CANCEL', 'PROSES'];
 
     protected array $sifatList = ['MONTHLY', 'YEARLY', 'ONE-TIME', 'WEEKLY'];
 
@@ -139,8 +139,16 @@ class RealisasiController extends Controller
             ->unique()
             ->filter();
 
+        // Total PAID per proyek (tidak ikut filter status, agar Sisa Pagu tetap benar)
+        $paidByProject = Realisasi::paid()
+            ->when($filters['tahun'] ?? null, fn($q, $v) => $q->where('tahun', $v))
+            ->when($filters['periode'] ?? null, fn($q, $v) => $q->where('periode', $v))
+            ->groupBy('project_id')
+            ->selectRaw('project_id, SUM(realisasi_biaya_final) as t')
+            ->pluck('t', 'project_id');
+
         // Bentuk struktur data per proyek yang rapi
-        $projectRows = $projectIdsSet->map(function ($pid) use ($kontrakList, $realisasiGrouped, $allPOs, $allBastos, $projectsWithBasto) {
+        $projectRows = $projectIdsSet->map(function ($pid) use ($kontrakList, $realisasiGrouped, $allPOs, $allBastos, $projectsWithBasto, $paidByProject) {
             $kontrak = $kontrakList->get($pid);
             $txs = $realisasiGrouped->get($pid, collect());
             $pos = $allPOs->get($pid, collect());
@@ -151,7 +159,7 @@ class RealisasiController extends Controller
             $client = $kontrak ? $kontrak->project_client : null;
             $budget = (float) ($kontrak->project_value ?? 0);
             $totalReal = (float) $txs->sum('realisasi_biaya_final');
-            $sisaBudget = $budget - $totalReal;
+            $sisaBudget = $budget - (float) ($paidByProject[$pid] ?? 0);
             $serapanPct = $budget > 0 ? round(($totalReal / $budget) * 100, 1) : 0;
 
             // Kumpulkan seluruh rekanan vendor dari PO, BASTO, dan transaksi realisasi
@@ -296,11 +304,13 @@ class RealisasiController extends Controller
         $satuanList    = Realisasi::distinct()->orderBy('satuan_kerja')->whereNotNull('satuan_kerja')->pluck('satuan_kerja', 'satuan_kerja');
         $itemBiayaList = Realisasi::distinct()->orderBy('item_biaya')->whereNotNull('item_biaya')->pluck('item_biaya', 'item_biaya');
         $smList        = \App\Models\Kontrak::whereNotNull('service_manager')->where('service_manager', '!=', '')->distinct()->orderBy('service_manager')->pluck('service_manager', 'service_manager');
-        
+
         // Agregasi realisasi dan master data kontrak untuk Smart Auto-fill & Budget Guard
         $projectRealisasiSums = Realisasi::groupBy('project_id')
             ->select('project_id', DB::raw('SUM(realisasi_biaya_final) as total_spent'))
             ->pluck('total_spent', 'project_id');
+
+        $projectPaidSums = Realisasi::paid()->groupBy('project_id')->selectRaw('project_id, SUM(realisasi_biaya_final) as t')->pluck('t', 'project_id');
 
         $kontrakRaw = \App\Models\Kontrak::select('project_id', 'project_name', 'service_manager', 'project_client', 'project_value', 'costbased')->orderBy('project_id')->get();
 
@@ -312,15 +322,15 @@ class RealisasiController extends Controller
                 return strtoupper(trim($po->project_id));
             });
 
-        $kontrakMap = $kontrakRaw->mapWithKeys(function ($k) use ($projectRealisasiSums, $posByProject) {
+        $kontrakMap = $kontrakRaw->mapWithKeys(function ($k) use ($projectRealisasiSums, $projectPaidSums, $posByProject) {
             $pidKey = strtoupper(trim($k->project_id));
             $spent = (float) ($projectRealisasiSums[$k->project_id] ?? 0);
             $val = (float) ($k->project_value ?? 0);
-            $remaining = max(0, $val - $spent);
+            $remaining = max(0, $val - (float) ($projectPaidSums[$k->project_id] ?? 0));
             $burnPct = $val > 0 ? round(($spent / $val) * 100, 1) : 0;
 
             $projectPos = $posByProject->get($pidKey, collect());
-            
+
             $poList = $projectPos->map(function ($po) {
                 return [
                     'id'                => $po->id,
@@ -691,18 +701,20 @@ class RealisasiController extends Controller
         $satuanList    = Realisasi::distinct()->orderBy('satuan_kerja')->whereNotNull('satuan_kerja')->pluck('satuan_kerja', 'satuan_kerja');
         $itemBiayaList = Realisasi::distinct()->orderBy('item_biaya')->whereNotNull('item_biaya')->pluck('item_biaya', 'item_biaya');
         $smList        = \App\Models\Kontrak::whereNotNull('service_manager')->where('service_manager', '!=', '')->distinct()->orderBy('service_manager')->pluck('service_manager', 'service_manager');
-        
+
         // Agregasi realisasi dan master data kontrak untuk Smart Auto-fill & Budget Guard
         $projectRealisasiSums = Realisasi::groupBy('project_id')
             ->select('project_id', DB::raw('SUM(realisasi_biaya_final) as total_spent'))
             ->pluck('total_spent', 'project_id');
 
+        $projectPaidSums = Realisasi::paid()->groupBy('project_id')->selectRaw('project_id, SUM(realisasi_biaya_final) as t')->pluck('t', 'project_id');
+
         $kontrakRaw = \App\Models\Kontrak::select('project_id', 'project_name', 'service_manager', 'project_client', 'project_value', 'costbased')->get();
 
-        $kontrakMap = $kontrakRaw->mapWithKeys(function ($k) use ($projectRealisasiSums) {
+        $kontrakMap = $kontrakRaw->mapWithKeys(function ($k) use ($projectRealisasiSums, $projectPaidSums) {
             $spent = (float) ($projectRealisasiSums[$k->project_id] ?? 0);
             $val = (float) ($k->project_value ?? 0);
-            $remaining = max(0, $val - $spent);
+            $remaining = max(0, $val - (float) ($projectPaidSums[$k->project_id] ?? 0));
             $burnPct = $val > 0 ? round(($spent / $val) * 100, 1) : 0;
             return [
                 $k->project_id => [
@@ -1092,9 +1104,9 @@ class RealisasiController extends Controller
 
         // Antrean BASTO untuk QC
         $qcQueue = \App\Models\Basto::with(['dmo', 'sm', 'qcUser'])
-            ->orderByRaw("CASE 
-                WHEN status = 'submitted' AND (qc_status IS NULL OR qc_status = 'pending') THEN 1 
-                WHEN qc_status = 'revision_needed' THEN 2 
+            ->orderByRaw("CASE
+                WHEN status = 'submitted' AND (qc_status IS NULL OR qc_status = 'pending') THEN 1
+                WHEN qc_status = 'revision_needed' THEN 2
                 ELSE 3 END")
             ->orderBy('updated_at', 'desc')
             ->take(12)
@@ -1250,6 +1262,7 @@ class RealisasiController extends Controller
         $stats = [
             'total_transaksi'      => Realisasi::count(),
             'total_realisasi'      => $totalRealisasi,
+            'total_paid'           => (clone $realisasiQuery)->paid()->sum('realisasi_biaya_final'),
             'total_project'        => Realisasi::distinct('project_id')->count('project_id'),
             'total_vendor'         => Realisasi::whereNotNull('vendor')->distinct('vendor')->count('vendor'),
             'realisasi_bulan_ini'  => Realisasi::where('tahun', $currentYear)
@@ -1290,7 +1303,7 @@ class RealisasiController extends Controller
         // Group by client
         $realisasiPerClient = (clone $realisasiQuery)
             ->leftJoin('kontrak', 'realisasi.project_id', '=', 'kontrak.project_id')
-            ->select('kontrak.project_client', DB::raw('SUM(realisasi.realisasi_biaya_final) as total'))
+            ->select('kontrak.project_client', DB::raw('SUM(realisasi.realisasi_biaya_final) as total'), DB::raw("SUM(CASE WHEN realisasi.status = 'PAID' THEN realisasi.realisasi_biaya_final ELSE 0 END) as total_paid"))
             ->whereNotNull('kontrak.project_client')
             ->groupBy('kontrak.project_client')
             ->orderByDesc('total')
@@ -1299,7 +1312,7 @@ class RealisasiController extends Controller
         // Masing-masing kontrak per client (realisasi)
         $vendorRealisasiBreakdown = (clone $realisasiQuery)
             ->leftJoin('kontrak', 'realisasi.project_id', '=', 'kontrak.project_id')
-            ->select('kontrak.project_client', 'realisasi.project_id', 'realisasi.project_name', DB::raw('SUM(realisasi.realisasi_biaya_final) as total'))
+            ->select('kontrak.project_client', 'realisasi.project_id', 'realisasi.project_name', DB::raw('SUM(realisasi.realisasi_biaya_final) as total'), DB::raw("SUM(CASE WHEN realisasi.status = 'PAID' THEN realisasi.realisasi_biaya_final ELSE 0 END) as total_paid"))
             ->whereNotNull('kontrak.project_client')
             ->groupBy('kontrak.project_client', 'realisasi.project_id', 'realisasi.project_name')
             ->orderBy('kontrak.project_client')
@@ -1355,7 +1368,7 @@ class RealisasiController extends Controller
 
         // Ambil daftar project relevan untuk dihitung health status-nya
         $supervisedProjects = (clone $kontrakQuery)->get(['project_id', 'project_name', 'project_value', 'costbased', 'service_manager']);
-        
+
         foreach ($supervisedProjects as $kp) {
             $pId = $kp->project_id;
             $pVal = (float) $kp->project_value;
@@ -1367,9 +1380,9 @@ class RealisasiController extends Controller
             }
             $realisasiSum = (float) $rQ->sum('realisasi_biaya_final');
             $prognosaSum  = (float) $pQ->sum('prognosa_biaya');
-            
+
             $serapanPct = $pVal > 0 ? ($realisasiSum / $pVal * 100) : 0;
-            $sisaBudget = $pVal - $realisasiSum;
+            $sisaBudget = $pVal - (float) (clone $rQ)->paid()->sum('realisasi_biaya_final');
 
             if ($serapanPct >= 90) {
                 $status = 'critical';
@@ -1432,7 +1445,7 @@ class RealisasiController extends Controller
         $dmoRevisionCount  = (clone $dmoBase)->where('qc_status', 'revision_needed')->count();
         $dmoDraftCount     = (clone $dmoBase)->where('status', 'draft')->count();
         $dmoSubmittedCount = (clone $dmoBase)->where('status', 'submitted')->count();
-        
+
         $allBastoProjectIds = \App\Models\Basto::distinct()->pluck('project_id')->toArray();
         $dmoProjectsWithoutBastoCount = Realisasi::distinct()->whereNotIn('project_id', $allBastoProjectIds)->count('project_id');
         $dmoTotalTransactionsCount    = Realisasi::count();
@@ -1691,7 +1704,7 @@ class RealisasiController extends Controller
         $totalRealisasi = $rQuery->sum('realisasi_biaya_final');
         $totalPrognosa = $pQuery->sum('prognosa_biaya');
         $persentaseRealisasi = $totalNilaiKontrak > 0 ? ($totalRealisasi / $totalNilaiKontrak * 100) : 0;
-        $sisaBudget = $totalNilaiKontrak - $totalRealisasi;
+        $sisaBudget = $totalNilaiKontrak - (float) (clone $rQuery)->paid()->sum('realisasi_biaya_final');
 
         // Project Breakdown
         $projectItems = [];
@@ -1706,7 +1719,7 @@ class RealisasiController extends Controller
             $prognosa  = (float) $pItemQ->sum('prognosa_biaya');
             $pagu      = (float) $k->project_value;
             $serapan   = $pagu > 0 ? ($realisasi / $pagu * 100) : 0;
-            
+
             $bastoApproved = \App\Models\Basto::where('project_id', $k->project_id)->where('status', 'approved')->count();
             $bastoSubmitted = \App\Models\Basto::where('project_id', $k->project_id)->where('status', 'submitted')->count();
 
@@ -1722,7 +1735,7 @@ class RealisasiController extends Controller
                 'costbased'     => $k->costbased !== null ? (float) $k->costbased : null,
                 'realisasi'     => $realisasi,
                 'prognosa'      => $prognosa,
-                'sisa'          => $pagu - $realisasi,
+                'sisa'          => $pagu - (float) (clone $rItemQ)->paid()->sum('realisasi_biaya_final'),
                 'serapan'       => round($serapan, 1),
                 'basto_info'    => "{$bastoApproved} Disetujui" . ($bastoSubmitted > 0 ? ", {$bastoSubmitted} Pending" : ""),
                 'status'        => $status,
@@ -1759,6 +1772,8 @@ class RealisasiController extends Controller
             'satuan_kerja'             => 'nullable|string|max:100',
             'pic'                      => 'nullable|string|max:150',
             'periode'                  => ['required', Rule::in($this->periodeList)],
+            'invoice_realisasi'        => ['nullable', Rule::in($this->periodeList)],
+            'invoice_tahun'            => 'nullable|required_with:invoice_realisasi|integer|min:2000|max:2099',
             'realisasi_biaya_original' => 'nullable|numeric|min:0',
             'currency'                 => ['nullable', Rule::in($this->currencyList)],
             'realisasi_biaya_idr'      => 'nullable|numeric|min:0',

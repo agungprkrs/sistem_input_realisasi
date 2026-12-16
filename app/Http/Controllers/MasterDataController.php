@@ -71,6 +71,8 @@ class MasterDataController extends Controller
             ->pluck('total_spent', 'project_id')
             ->toArray();
 
+        $paidSums = Realisasi::paid()->groupBy('project_id')->selectRaw('project_id, SUM(realisasi_biaya_final) as t')->pluck('t', 'project_id')->toArray();
+
         // Hitung ringkasan statistik (KPI) sesuai lingkup peran
         if ($isSM) {
             $scopedProjectIds = (clone $projectQuery)->pluck('project_id')->toArray();
@@ -126,7 +128,7 @@ class MasterDataController extends Controller
 
         return view('admin.master_data.index', compact(
             'projects',
-            'realisasiSums',
+            'realisasiSums', 'paidSums',
             'totalProjects',
             'totalPagu',
             'totalRealisasiPagu',

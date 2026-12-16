@@ -63,6 +63,13 @@ class CostKontrakController extends Controller
             ->select('project_id', DB::raw('SUM(realisasi_biaya_final) as total_realisasi'))
             ->pluck('total_realisasi', 'project_id');
 
+        $paidSums = Realisasi::paid()->groupBy('project_id')->selectRaw('project_id, SUM(realisasi_biaya_final) as t')->pluck('t', 'project_id');
+
+        $paidInvoiceSums = \App\Models\Invoice::where('payment_status', 'paid')
+            ->groupBy('project_id')
+            ->selectRaw('project_id, SUM(subtotal) as t')
+            ->pluck('t', 'project_id');
+
         $invoiceSums = \App\Models\Invoice::groupBy('project_id')
             ->select('project_id', DB::raw('SUM(subtotal) as total_inv'))
             ->pluck('total_inv', 'project_id');
@@ -82,6 +89,7 @@ class CostKontrakController extends Controller
         $projectRows = [];
         $totalPaguAll = 0;
         $totalRealAll = 0;
+        $totalPaidAll = 0;
         $healthCounts = [
             'safe'     => 0,
             'warning'  => 0,
@@ -95,7 +103,12 @@ class CostKontrakController extends Controller
                 $real = (float) $invoiceSums[$p->project_id];
             }
             $prog = (float) ($prognosaSums[$p->project_id] ?? 0);
-            $sisa = max(0, $pagu - $real);
+            $paid = (float) ($paidSums[$p->project_id] ?? 0);
+            if ((float) ($realisasiSums[$p->project_id] ?? 0) <= 0) {
+                $paid = (float) ($paidInvoiceSums[$p->project_id] ?? 0);
+            }
+            $totalPaidAll += $paid;
+            $sisa = max(0, $pagu - $paid);
             $pct  = $pagu > 0 ? round(($real / $pagu) * 100, 1) : 0;
 
             // Rincian Addendum Proyek
@@ -182,7 +195,7 @@ class CostKontrakController extends Controller
             return ($priority[$a['status']] <=> $priority[$b['status']]) ?: ($b['serapan_pct'] <=> $a['serapan_pct']);
         });
 
-        $totalSisaAll = max(0, $totalPaguAll - $totalRealAll);
+        $totalSisaAll = max(0, $totalPaguAll - $totalPaidAll);
         $totalSerapanPct = $totalPaguAll > 0 ? round(($totalRealAll / $totalPaguAll) * 100, 1) : 0;
 
         // Dropdown data
