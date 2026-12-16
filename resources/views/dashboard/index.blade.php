@@ -1335,7 +1335,7 @@
                     </div>
                     <div class="legend-pill" style="font-size:0.75rem;">
                         <span class="legend-dot" style="background:#e2e8f0; border:1px solid #cbd5e1;"></span>
-                        Sisa Pagu: <strong>Rp {{ number_format(max(0, $stats['total_nilai_kontrak'] - $stats['total_realisasi']), 0, ',', '.') }}</strong>
+                        Sisa Pagu: <strong>Rp {{ number_format(max(0, $stats['total_nilai_kontrak'] - $stats['total_paid']), 0, ',', '.') }}</strong>
                     </div>
                 </div>
             </div>
@@ -1505,7 +1505,7 @@
                                 @php
                                     $cVal    = $contractLookup->get($client)->total ?? 0;
                                     $rVal    = $realLookup->get($client)->total ?? 0;
-                                    $sisaVal = $cVal - $rVal;
+                                    $sisaVal = $cVal - ($realLookup->get($client)->total_paid ?? 0);
                                     $pctSerap = $cVal > 0 ? min(100, round(($rVal / $cVal) * 100, 1)) : ($rVal > 0 ? 100 : 0);
                                     $pctShare = round(($cVal / $grandContract) * 100, 1);
 
@@ -1624,7 +1624,7 @@
                                                                     $pValue = $cP->project_value ?? 0;
                                                                     $pCost  = $cP->costbased ?? null;
                                                                     $rValue = $rP->total ?? 0;
-                                                                    $pSisa  = $pValue - $rValue;
+                                                                    $pSisa  = $pValue - ($rP->total_paid ?? 0);
                                                                     $pPct   = $pValue > 0 ? min(100, round(($rValue / $pValue) * 100, 1)) : ($rValue > 0 ? 100 : 0);
                                                                 @endphp
                                                                 <tr>
@@ -2224,13 +2224,13 @@ new Chart(document.getElementById('chartMonthlyTrend'), {
 
 // --- 2. DOUGHNUT GAUGE: RASIO PENYERAPAN ANGGARAN ---
 const totalK = {{ $stats['total_nilai_kontrak'] }};
-const totalR = {{ $stats['total_realisasi'] }};
+const totalR = {{ $stats['total_paid'] }};
 const sisa   = Math.max(0, totalK - totalR);
 
 new Chart(document.getElementById('chartComparisonGauge'), {
     type: 'doughnut',
     data: {
-        labels: ['Realisasi Terpakai', 'Sisa Pagu'],
+        labels: ['Realisasi PAID', 'Sisa Pagu'],
         datasets: [{
             data: [totalR, sisa],
             backgroundColor: ['#10b981', '#e2e8f0'],

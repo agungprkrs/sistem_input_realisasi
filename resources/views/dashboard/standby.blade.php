@@ -877,7 +877,7 @@
                     <div class="donut-center-overlay">
                         <div class="donut-center-number" id="centerPctText">{{ $data['summary']['serapan_pct'] }}%</div>
                         <div class="donut-center-label">Terserap</div>
-                        <div style="font-size: 0.6rem; color: #94a3b8; font-weight: 600;">Sisa: {{ round(100 - $data['summary']['serapan_pct'], 1) }}%</div>
+                        <div style="font-size: 0.6rem; color: #94a3b8; font-weight: 600;">Sisa: {{ ($data['summary']['total_pagu'] > 0 ? round(($data['summary']['sisa_anggaran'] / $data['summary']['total_pagu']) * 100, 1) : 0) }}%</div>
                     </div>
                 </div>
                 <!-- Right Side: Portfolio Health Bar + Classification -->
@@ -999,7 +999,7 @@
             <span class="mx-3 text-secondary">•</span>
             <span>📈 <strong>OUTLOOK SEMESTER 2:</strong> Estimasi kebutuhan kas belanja prognosa sisa tahun adalah Rp {{ number_format($data['summary']['total_prognosa'], 0, ',', '.') }}</span>
             <span class="mx-3 text-secondary">•</span>
-            <span>🛡️ <strong>SISA ANGGARAN:</strong> Rp {{ number_format($data['summary']['sisa_anggaran'], 0, ',', '.') }} ({{ round(100 - $data['summary']['serapan_pct'], 1) }}% Kapasitas Tersedia)</span>
+            <span>🛡️ <strong>SISA ANGGARAN:</strong> Rp {{ number_format($data['summary']['sisa_anggaran'], 0, ',', '.') }} ({{ ($data['summary']['total_pagu'] > 0 ? round(($data['summary']['sisa_anggaran'] / $data['summary']['total_pagu']) * 100, 1) : 0) }}% Kapasitas Tersedia)</span>
             <span class="mx-3 text-secondary">•</span>
             <span>👥 <strong>DISTRIBUSI SM:</strong> {{ $data['charts']['chart1_orang']['total_sm'] }} Service Manager mengelola {{ $data['summary']['total_proyek'] }} Kontrak Aktif</span>
             <span class="mx-3 text-secondary">•</span>
@@ -1360,13 +1360,13 @@
     // --- CHART 2 (Top Right): Rasio Serapan Donut & Classification ---
     const ctxDonut = document.getElementById('chartBudgetDonut').getContext('2d');
     const totalPagu = {{ (float)$data['summary']['total_pagu'] }};
-    const totalReal = {{ (float)$data['summary']['total_realisasi'] }};
+    const totalReal = {{ (float)$data['summary']['realisasi_paid'] }};
     const totalSisa = {{ (float)$data['summary']['sisa_anggaran'] }};
 
     const chartBudgetDonut = new Chart(ctxDonut, {
         type: 'doughnut',
         data: {
-            labels: ['Realisasi Terpakai', 'Sisa Anggaran Tersedia'],
+            labels: ['Realisasi PAID', 'Sisa Anggaran Tersedia'],
             datasets: [{
                 data: [totalReal, totalSisa],
                 backgroundColor: ['#10b981', 'rgba(148, 163, 184, 0.16)'],
@@ -1809,7 +1809,7 @@
         }
 
         // 3. Update Chart 2: Donut Serapan
-        chartBudgetDonut.data.datasets[0].data = [data.summary.total_realisasi, data.summary.sisa_anggaran];
+        chartBudgetDonut.data.datasets[0].data = [data.summary.realisasi_paid, data.summary.sisa_anggaran];
         chartBudgetDonut.update('none');
         document.getElementById('centerPctText').textContent = `${data.summary.serapan_pct}%`;
         document.getElementById('badgeSerapanOverview').textContent = `Serapan: ${data.summary.serapan_pct}%`;

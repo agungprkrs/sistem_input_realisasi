@@ -286,6 +286,22 @@
                             @error('periode')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-md-6">
+                            <label class="form-label">Invoice Realisasi</label>
+                            <div class="input-group">
+                                <select class="form-select @error('invoice_realisasi') is-invalid @enderror" id="invoice_realisasi" name="invoice_realisasi">
+                                    <option value="">— Pilih Bulan —</option>
+                                    @foreach($periodeList as $bln)
+                                        <option value="{{ $bln }}" {{ old('invoice_realisasi', $realisasi->invoice_realisasi) === $bln ? 'selected' : '' }}>{{ $bln }}</option>
+                                    @endforeach
+                                </select>
+                                <input type="number" class="form-control @error('invoice_tahun') is-invalid @enderror"
+                                       id="invoice_tahun" name="invoice_tahun" style="max-width:110px;"
+                                       value="{{ old('invoice_tahun', $realisasi->invoice_tahun ?? $realisasi->tahun) }}" min="2000" max="2099" placeholder="Tahun">
+                            </div>
+                            @error('invoice_realisasi')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            @error('invoice_tahun')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-md-6">
                             <label class="form-label">Tahun <span class="required-star">*</span></label>
                             <input type="number" class="form-control @error('tahun') is-invalid @enderror"
                                    id="tahun" name="tahun"

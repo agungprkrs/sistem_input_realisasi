@@ -20,6 +20,8 @@ class Realisasi extends Model
         'satuan_kerja',
         'pic',
         'periode',
+        'invoice_realisasi',
+        'invoice_tahun',
         'realisasi_biaya_original',
         'currency',
         'realisasi_biaya_idr',
@@ -57,6 +59,14 @@ class Realisasi extends Model
         'NOVEMBER'  => 11,
         'DESEMBER'  => 12,
     ];
+
+    /**
+     * Hanya realisasi berstatus PAID (yang mengurangi Sisa Pagu).
+     */
+    public function scopePaid($query)
+    {
+        return $query->where('status', 'PAID');
+    }
 
     /**
      * Cek apakah invoice vendor berisiko hangus / kedaluwarsa (> 90 hari belum dibayar).

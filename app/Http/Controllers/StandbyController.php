@@ -48,7 +48,8 @@ class StandbyController extends Controller
         $totalPaguKontrak = (float) Kontrak::sum('project_value');
         $totalRealisasi   = (float) Realisasi::sum('realisasi_biaya_final');
         $totalPrognosa    = (float) Prognosa::sum('prognosa_biaya');
-        $sisaAnggaran     = max(0, $totalPaguKontrak - $totalRealisasi);
+        $realisasiPaid    = (float) Realisasi::paid()->sum('realisasi_biaya_final');
+        $sisaAnggaran     = max(0, $totalPaguKontrak - $realisasiPaid);
         $serapanPct       = $totalPaguKontrak > 0 ? round(($totalRealisasi / $totalPaguKontrak) * 100, 1) : 0;
         $totalProyekAktif = Kontrak::count();
         $totalTransaksi   = Realisasi::count();
@@ -316,6 +317,7 @@ class StandbyController extends Controller
             'summary' => [
                 'total_pagu'           => $totalPaguKontrak,
                 'total_realisasi'      => $totalRealisasi,
+                'realisasi_paid'       => $realisasiPaid,
                 'total_prognosa'       => $totalPrognosa,
                 'sisa_anggaran'        => $sisaAnggaran,
                 'serapan_pct'          => $serapanPct,
