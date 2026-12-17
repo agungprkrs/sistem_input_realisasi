@@ -304,7 +304,7 @@ class RealisasiController extends Controller
         $satuanList    = Realisasi::distinct()->orderBy('satuan_kerja')->whereNotNull('satuan_kerja')->pluck('satuan_kerja', 'satuan_kerja');
         $itemBiayaList = Realisasi::distinct()->orderBy('item_biaya')->whereNotNull('item_biaya')->pluck('item_biaya', 'item_biaya');
         $smList        = \App\Models\Kontrak::whereNotNull('service_manager')->where('service_manager', '!=', '')->distinct()->orderBy('service_manager')->pluck('service_manager', 'service_manager');
-
+        
         // Agregasi realisasi dan master data kontrak untuk Smart Auto-fill & Budget Guard
         $projectRealisasiSums = Realisasi::groupBy('project_id')
             ->select('project_id', DB::raw('SUM(realisasi_biaya_final) as total_spent'))
@@ -330,7 +330,7 @@ class RealisasiController extends Controller
             $burnPct = $val > 0 ? round(($spent / $val) * 100, 1) : 0;
 
             $projectPos = $posByProject->get($pidKey, collect());
-
+            
             $poList = $projectPos->map(function ($po) {
                 return [
                     'id'                => $po->id,
@@ -701,7 +701,7 @@ class RealisasiController extends Controller
         $satuanList    = Realisasi::distinct()->orderBy('satuan_kerja')->whereNotNull('satuan_kerja')->pluck('satuan_kerja', 'satuan_kerja');
         $itemBiayaList = Realisasi::distinct()->orderBy('item_biaya')->whereNotNull('item_biaya')->pluck('item_biaya', 'item_biaya');
         $smList        = \App\Models\Kontrak::whereNotNull('service_manager')->where('service_manager', '!=', '')->distinct()->orderBy('service_manager')->pluck('service_manager', 'service_manager');
-
+        
         // Agregasi realisasi dan master data kontrak untuk Smart Auto-fill & Budget Guard
         $projectRealisasiSums = Realisasi::groupBy('project_id')
             ->select('project_id', DB::raw('SUM(realisasi_biaya_final) as total_spent'))
@@ -938,7 +938,7 @@ class RealisasiController extends Controller
         // Header styling
         $headers = [
             'No', 'Source Row', 'Project ID', 'Project Name', 'Item Biaya',
-            'Satuan Kerja', 'PIC', 'Periode', 'Realisasi Biaya Original',
+            'Satuan Kerja', 'PIC', 'Periode', 'Invoice Realisasi', 'Invoice Tahun', 'Realisasi Biaya Original',
             'Currency', 'Realisasi Biaya IDR', 'Status', 'Vendor', 'Sifat',
             'Link Evidence', 'Tahun', 'Data Flag', 'Realisasi Biaya Final',
         ];
@@ -971,6 +971,8 @@ class RealisasiController extends Controller
                 $row->satuan_kerja,
                 $row->pic,
                 $row->periode,
+                $row->invoice_realisasi,
+                $row->invoice_tahun,
                 $row->realisasi_biaya_original,
                 $row->currency,
                 $row->realisasi_biaya_idr,
@@ -1028,7 +1030,7 @@ class RealisasiController extends Controller
 
         $headers = [
             'Source_Row', 'Project_ID', 'Project_Name', 'Item_Biaya',
-            'Satuan_Kerja', 'PIC', 'Periode', 'Realisasi_Biaya_Original',
+            'Satuan_Kerja', 'PIC', 'Periode', 'Invoice_Realisasi', 'Invoice_Tahun', 'Realisasi_Biaya_Original',
             'Currency', 'Realisasi_Biaya_IDR', 'Status', 'Vendor', 'Sifat',
             'Link_Evidence', 'Tahun', 'Data_Flag', 'Realisasi_Biaya_Final',
         ];
@@ -1051,7 +1053,7 @@ class RealisasiController extends Controller
         $example = [
             '1', 'PS-024-00',
             'Pekerjaan Jasa Operasi dan Pemeliharaan Terintegrasi Gas Management System',
-            'UPAH', 'DMO', 'ULFA', 'JANUARI',
+            'UPAH', 'DMO', 'ULFA', 'JANUARI', 'FEBRUARI', '2026',
             '863767114', 'IDR', '863767114', 'PAID', 'PERSADA', 'MONTHLY',
             '', '2026', '', '863767114',
         ];
@@ -1104,9 +1106,9 @@ class RealisasiController extends Controller
 
         // Antrean BASTO untuk QC
         $qcQueue = \App\Models\Basto::with(['dmo', 'sm', 'qcUser'])
-            ->orderByRaw("CASE
-                WHEN status = 'submitted' AND (qc_status IS NULL OR qc_status = 'pending') THEN 1
-                WHEN qc_status = 'revision_needed' THEN 2
+            ->orderByRaw("CASE 
+                WHEN status = 'submitted' AND (qc_status IS NULL OR qc_status = 'pending') THEN 1 
+                WHEN qc_status = 'revision_needed' THEN 2 
                 ELSE 3 END")
             ->orderBy('updated_at', 'desc')
             ->take(12)
@@ -1368,7 +1370,7 @@ class RealisasiController extends Controller
 
         // Ambil daftar project relevan untuk dihitung health status-nya
         $supervisedProjects = (clone $kontrakQuery)->get(['project_id', 'project_name', 'project_value', 'costbased', 'service_manager']);
-
+        
         foreach ($supervisedProjects as $kp) {
             $pId = $kp->project_id;
             $pVal = (float) $kp->project_value;
@@ -1380,7 +1382,7 @@ class RealisasiController extends Controller
             }
             $realisasiSum = (float) $rQ->sum('realisasi_biaya_final');
             $prognosaSum  = (float) $pQ->sum('prognosa_biaya');
-
+            
             $serapanPct = $pVal > 0 ? ($realisasiSum / $pVal * 100) : 0;
             $sisaBudget = $pVal - (float) (clone $rQ)->paid()->sum('realisasi_biaya_final');
 
@@ -1445,7 +1447,7 @@ class RealisasiController extends Controller
         $dmoRevisionCount  = (clone $dmoBase)->where('qc_status', 'revision_needed')->count();
         $dmoDraftCount     = (clone $dmoBase)->where('status', 'draft')->count();
         $dmoSubmittedCount = (clone $dmoBase)->where('status', 'submitted')->count();
-
+        
         $allBastoProjectIds = \App\Models\Basto::distinct()->pluck('project_id')->toArray();
         $dmoProjectsWithoutBastoCount = Realisasi::distinct()->whereNotIn('project_id', $allBastoProjectIds)->count('project_id');
         $dmoTotalTransactionsCount    = Realisasi::count();
@@ -1719,7 +1721,7 @@ class RealisasiController extends Controller
             $prognosa  = (float) $pItemQ->sum('prognosa_biaya');
             $pagu      = (float) $k->project_value;
             $serapan   = $pagu > 0 ? ($realisasi / $pagu * 100) : 0;
-
+            
             $bastoApproved = \App\Models\Basto::where('project_id', $k->project_id)->where('status', 'approved')->count();
             $bastoSubmitted = \App\Models\Basto::where('project_id', $k->project_id)->where('status', 'submitted')->count();
 

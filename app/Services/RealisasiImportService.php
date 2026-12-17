@@ -21,6 +21,8 @@ class RealisasiImportService
         'satuan_kerja',
         'pic',
         'periode',
+        'invoice_realisasi',
+        'invoice_tahun',
         'realisasi_biaya_original',
         'currency',
         'realisasi_biaya_idr',
@@ -38,7 +40,7 @@ class RealisasiImportService
      */
     protected array $uppercaseFields = [
         'project_id', 'item_biaya', 'satuan_kerja', 'pic',
-        'periode', 'status', 'vendor', 'sifat', 'currency', 'data_flag',
+        'periode', 'invoice_realisasi', 'status', 'vendor', 'sifat', 'currency', 'data_flag',
     ];
 
     /**
@@ -61,6 +63,7 @@ class RealisasiImportService
             'inserted' => 0,
             'updated'  => 0,
             'skipped'  => 0,
+            'failed'   => 0,
             'errors'   => [],
         ];
 
@@ -87,8 +90,6 @@ class RealisasiImportService
             $summary['errors'][] = 'Header kolom tidak lengkap. Kolom yang tidak ditemukan: ' . implode(', ', $missingHeaders);
             return $summary;
         }
-
-        $summary['total'] = count($rows);
 
         DB::beginTransaction();
 
@@ -119,9 +120,10 @@ class RealisasiImportService
 
                     // Skip baris yang benar-benar kosong
                     if ($this->isEmptyRow($mapped)) {
-                        $summary['skipped']++;
-                        continue;
+                        continue; // baris kosong tidak dihitung
                     }
+
+                    $summary['total']++;
 
                     $normalized = $this->normalizeData($mapped, $lineNumber);
 
@@ -156,6 +158,15 @@ class RealisasiImportService
                     // Cache the project name for subsequent rows
                     $projectNamesCache[$normalized['project_id']] = $normalized['project_name'];
 
+                    if (!in_array($normalized['periode'] ?? '', $this->validPeriode, true)) {
+                        throw new \InvalidArgumentException('Periode kosong atau tidak valid (isi JANUARI s/d DESEMBER).');
+                    }
+                    if (empty($normalized['tahun'])) {
+                        throw new \InvalidArgumentException('Tahun kosong.');
+                    }
+
+                    $normalized = $this->normalizeInvoice($normalized);
+
                     $recordKey = Realisasi::generateRecordKey($normalized);
                     $normalized['record_key'] = $recordKey;
 
@@ -188,6 +199,7 @@ class RealisasiImportService
                         $summary['inserted']++;
                     }
                 } catch (\Exception $e) {
+                    $summary['failed']++;
                     $summary['errors'][] = "Baris {$lineNumber}: " . $e->getMessage();
                     Log::error("Import error at row {$lineNumber}: " . $e->getMessage());
                 }
@@ -201,6 +213,52 @@ class RealisasiImportService
         }
 
         return $summary;
+    }
+
+    /**
+     * Normalisasi Invoice Realisasi (bulan) dan Invoice Tahun.
+     * Menerima "DESEMBER", "DES", "12", atau "DESEMBER 2026".
+     * Jika kosong, data invoice yang sudah ada tidak ditimpa.
+     */
+    protected function normalizeInvoice(array $data): array
+    {
+        $bulan = strtoupper(trim((string) ($data['invoice_realisasi'] ?? '')));
+        $tahun = trim((string) ($data['invoice_tahun'] ?? ''));
+
+        if ($bulan === '' || $bulan === '-') {
+            unset($data['invoice_realisasi'], $data['invoice_tahun']);
+            return $data;
+        }
+
+        if (preg_match('/^([A-Z]+)[\s\-\/]+(\d{4})$/', $bulan, $m)) {
+            $bulan = $m[1];
+            $tahun = $tahun !== '' ? $tahun : $m[2];
+        }
+
+        if (ctype_digit($bulan)) {
+            $bulan = $this->validPeriode[(int) $bulan - 1] ?? $bulan;
+        } elseif (strlen($bulan) === 3) {
+            foreach ($this->validPeriode as $nama) {
+                if (str_starts_with($nama, $bulan)) {
+                    $bulan = $nama;
+                    break;
+                }
+            }
+        }
+
+        if (!in_array($bulan, $this->validPeriode, true)) {
+            throw new \InvalidArgumentException("Invoice_Realisasi '{$bulan}' tidak valid (isi JANUARI s/d DESEMBER).");
+        }
+
+        $tahun = $tahun !== '' ? $tahun : (string) $data['tahun'];
+        if (!ctype_digit($tahun) || $tahun < 2000 || $tahun > 2099) {
+            throw new \InvalidArgumentException("Invoice_Tahun '{$tahun}' tidak valid (2000-2099).");
+        }
+
+        $data['invoice_realisasi'] = $bulan;
+        $data['invoice_tahun']     = (int) $tahun;
+
+        return $data;
     }
 
     /**
