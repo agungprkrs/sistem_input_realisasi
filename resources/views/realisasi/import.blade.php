@@ -28,31 +28,37 @@
                 </div>
                 <div class="card-body">
                     <div class="row g-2 mb-3">
-                        <div class="col-6 col-sm-3">
+                        <div class="col">
                             <div class="text-center p-3 rounded" style="background: #F8FAFC; border: 1px solid #E2E8F0;">
                                 <div style="font-size: 1.8rem; font-weight: 800; color: #1E3A5F;">{{ $sum['total'] ?? 0 }}</div>
                                 <div style="font-size: 0.7rem; color: #64748B;">Total Baris</div>
                             </div>
                         </div>
-                        <div class="col-6 col-sm-3">
+                        <div class="col">
                             <div class="text-center p-3 rounded" style="background: #D1FAE5; border: 1px solid #A7F3D0;">
                                 <div style="font-size: 1.8rem; font-weight: 800; color: #065F46;">{{ $sum['inserted'] ?? 0 }}</div>
                                 <div style="font-size: 0.7rem; color: #065F46;">Data Baru</div>
                             </div>
                         </div>
-                        <div class="col-6 col-sm-3">
+                        <div class="col">
                             <div class="text-center p-3 rounded" style="background: #FEF3C7; border: 1px solid #FCD34D;">
                                 <div style="font-size: 1.8rem; font-weight: 800; color: #92400E;">{{ $sum['updated'] ?? 0 }}</div>
                                 <div style="font-size: 0.7rem; color: #92400E;">Diperbarui</div>
                             </div>
                         </div>
-                        <div class="col-6 col-sm-3">
+                        <div class="col">
                             <div class="text-center p-3 rounded" style="background: #F3F4F6; border: 1px solid #E5E7EB;">
                                 <div style="font-size: 1.8rem; font-weight: 800; color: #374151;">{{ $sum['skipped'] ?? 0 }}</div>
                                 <div style="font-size: 0.7rem; color: #374151;">Dilewati</div>
                             </div>
                         </div>
                     </div>
+
+                    @if(($sum['failed'] ?? 0) > 0)
+                        <div class="text-danger fw-semibold mb-2" style="font-size:0.8rem;">
+                            {{ $sum['failed'] }} baris gagal diimport.
+                        </div>
+                    @endif
 
                     @if(!empty($sum['errors']))
                         <div class="alert alert-warning p-3 mb-0">
@@ -123,6 +129,7 @@
                         <ul class="mb-0 ps-3" style="font-size: 0.78rem;">
                             <li>Jika data <strong>belum ada</strong> di database → <span class="badge bg-success">INSERT</span></li>
                             <li>Jika data <strong>sudah ada</strong> (record_key sama) → <span class="badge bg-warning text-dark">UPDATE</span></li>
+                            <li><strong>Invoice_Realisasi</strong> kosong tidak menimpa data invoice yang sudah ada</li>
                             <li><strong>Tidak</strong> menghapus data lama yang tidak ada di Excel</li>
                             <li>Proses menggunakan <strong>database transaction</strong> — aman dari korupsi data</li>
                         </ul>
@@ -183,10 +190,12 @@
                                 ['Satuan_Kerja', false, 'DMO, dll'],
                                 ['PIC', false, 'Nama penanggung jawab'],
                                 ['Periode', true, 'JANUARI s/d DESEMBER'],
+                                ['Invoice_Realisasi', false, 'Bulan invoice: JANUARI s/d DESEMBER'],
+                                ['Invoice_Tahun', false, 'Tahun invoice (kosong = ikut kolom Tahun)'],
                                 ['Realisasi_Biaya_Original', false, 'Angka, tanpa format'],
                                 ['Currency', false, 'IDR (default), USD, dll'],
                                 ['Realisasi_Biaya_IDR', false, 'Konversi ke IDR'],
-                                ['Status', false, 'PAID, UNPAID, PENDING'],
+                                ['Status', false, 'PAID, PROSES, CANCEL (hanya PAID mengurangi Sisa Pagu)'],
                                 ['Vendor', false, 'Nama vendor'],
                                 ['Sifat', false, 'MONTHLY, YEARLY, dll'],
                                 ['Link_Evidence', false, 'URL atau nama file'],
